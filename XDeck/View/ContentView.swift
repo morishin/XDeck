@@ -121,9 +121,6 @@ struct ContentView: View {
             } else if column.isXColumn {
                 scripts.append(contentsOf: [.hideSideHeader, .hidePostArea])
             }
-            if hideAds {
-                scripts.append(.hideAds)
-            }
             return scripts
         }()
 
@@ -135,6 +132,7 @@ struct ContentView: View {
                 scriptExecutionRequest: scriptExecutionRequest,
                 scriptExecutionToken: scriptExecutionToken,
                 refreshSwitch: refreshSwitch,
+                hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
                     onLoadScripts: baseConfiguration + [.clickForYouTab])
             ).frame(width: width)
@@ -145,6 +143,7 @@ struct ContentView: View {
                 scriptExecutionRequest: scriptExecutionRequest,
                 scriptExecutionToken: scriptExecutionToken,
                 refreshSwitch: refreshSwitch,
+                hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
                     onLoadScripts: baseConfiguration + [.clickFollowingTab])
             ).frame(width: width)
@@ -156,6 +155,7 @@ struct ContentView: View {
                 scriptExecutionRequest: scriptExecutionRequest,
                 scriptExecutionToken: scriptExecutionToken,
                 refreshSwitch: refreshSwitch,
+                hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
                     onLoadScripts: baseConfiguration)
             ).frame(width: width)
@@ -167,6 +167,7 @@ struct ContentView: View {
                     scriptExecutionRequest: column.isXColumn ? scriptExecutionRequest : nil,
                     scriptExecutionToken: column.isXColumn ? scriptExecutionToken : 0,
                     refreshSwitch: refreshSwitch,
+                    hideAds: hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
                         onLoadScripts: baseConfiguration)
                 ).frame(width: width)
@@ -179,6 +180,7 @@ struct ContentView: View {
                     scriptExecutionRequest: scriptExecutionRequest,
                     scriptExecutionToken: scriptExecutionToken,
                     refreshSwitch: refreshSwitch,
+                    hideAds: hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
                         onLoadScripts: baseConfiguration)
                 ).frame(width: width)
@@ -348,12 +350,6 @@ struct ContentView: View {
                                                 }
                                             }
                                         HideAdsToggle(isOn: $hideAds) { Text("Hide Ads") }
-                                            .onChange(of: hideAds) { newValue in
-                                                scriptExecutionRequest = newValue
-                                                    ? WebViewConfigurations.hideAds
-                                                    : WebViewConfigurations.showAds
-                                                scriptExecutionToken += 1
-                                            }
                                         Button {
                                             openURL(URL(string: "https://github.com/sponsors/morishin?frequency=one-time")!)
                                         } label: {
