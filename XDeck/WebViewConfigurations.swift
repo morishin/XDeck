@@ -220,16 +220,31 @@ struct WebViewConfigurations {
         """
 
     // X serves some accounts a UI without data-testid attributes, so ads are found by structure
-    // only. An ad is a post (article) without a timestamp (<time>): regular posts link to their
-    // permalink with a <time>, ads don't. Its timeline cell is the outermost ancestor that contains
-    // no other post, since the cells are siblings. If no such ancestor has another post next to it
-    // (e.g. the ad is the only post on the page), hide just the article rather than risk hiding
-    // unrelated content.
+    // only. A regular post (article) links to its own permalink (/<user>/status/<id>) from its
+    // date, while an ad doesn't (it only links to e.g. /<user>/status/<id>/analytics). The date
+    // isn't always a <time> element and its text is localized, so only the link's href is used.
+    // If most posts on the page look like ads, the page structure must have changed, so hide
+    // nothing rather than every post.
+    //
+    // An ad's timeline cell is the outermost ancestor that contains no other post, since the cells
+    // are siblings. If no such ancestor has another post next to it (e.g. the ad is the only post
+    // on the page), hide just the article rather than risk hiding unrelated content.
     private static let findAdCells: String = """
         function findAdCells() {
+          const permalink = /^\\/\\w+\\/status\\/\\d+$/;
+          const isAd = (article) => ![...article.querySelectorAll('a[href]')].some((link) => {
+            try {
+              const url = new URL(link.href);
+              return url.origin === location.origin && permalink.test(url.pathname);
+            } catch (_) {
+              return false;
+            }
+          });
+          const articles = [...document.querySelectorAll('article')];
+          const ads = articles.filter(isAd);
           const cells = new Set();
-          document.querySelectorAll('article').forEach((article) => {
-            if (article.querySelector('time')) return;
+          if (ads.length * 2 > articles.length) return cells;
+          ads.forEach((article) => {
             let cell = article;
             while (cell.parentElement && cell.parentElement.querySelectorAll('article').length === 1) {
               cell = cell.parentElement;
