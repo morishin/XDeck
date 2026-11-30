@@ -89,19 +89,37 @@ struct WebViewConfigurations {
     """
 
     private static let findUserName: String = """
-        waitForElement("a[aria-label='Profile'], a[data-testid='AppTabBar_Profile_Link']", 0, (element) => {
-            const href = element.getAttribute('href') || element.href || '';
-            let userName = null;
-            try {
-                const url = new URL(href, window.location.origin);
-                const segments = url.pathname.split('/').filter(Boolean);
-                userName = segments[0] || null;
-            } catch (_) {}
-            if (userName) {
-                const message = JSON.stringify({ type: "userName", body: userName });
-                webkit.messageHandlers.\(Self.handlerName).postMessage(message);
+        // X serves some accounts a UI without data-testid attributes, and aria-label is localized
+        // (e.g. "Profilo" in Italian), so find the profile link by its href only: in the nav that
+        // links to /home and /notifications, it's the link to a single path segment that isn't a
+        // known section.
+        const reservedPaths = new Set([
+            'home', 'explore', 'notifications', 'messages', 'search', 'settings', 'compose',
+            'jobs', 'communities', 'bookmarks', 'lists', 'login', 'logout', 'signup', 'i',
+        ]);
+        const findUserName = () => {
+            const nav = [...document.querySelectorAll('nav')].find((nav) =>
+                nav.querySelector("a[href='/home']") && nav.querySelector("a[href='/notifications']"));
+            if (!nav) return null;
+            for (const link of nav.querySelectorAll('a[href]')) {
+                const match = link.getAttribute('href').match(/^\\/([A-Za-z0-9_]{1,15})$/);
+                if (match && !reservedPaths.has(match[1].toLowerCase())) return match[1];
             }
-        });
+            return null;
+        };
+        const reportUserName = () => {
+            const userName = findUserName();
+            if (!userName) return false;
+            const message = JSON.stringify({ type: "userName", body: userName });
+            webkit.messageHandlers.\(Self.handlerName).postMessage(message);
+            return true;
+        };
+        if (!reportUserName()) {
+            const observer = new MutationObserver(() => {
+                if (reportUserName()) observer.disconnect();
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+        }
     """
 
     private static let findThemeColor: String = """
