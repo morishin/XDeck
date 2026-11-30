@@ -43,14 +43,14 @@ Static landing page website — separate from the macOS app. Not part of the Xco
 
 ## Release
 
-Releases are built and published by `.github/workflows/release.yml`, triggered by pushing a tag.
+Releases are built by `.github/workflows/release.yml`, triggered by pushing a tag. The workflow creates the GitHub Release as a **draft**; publish it by hand after checking it.
 
 - **Tag format**: plain `MAJOR.MINOR` (e.g. `3.2`), **no `v` prefix**. This exact format is depended on by:
   - The Homebrew Cask formula (`xdeck.rb` in `Homebrew/homebrew-cask`), whose `url` is `releases/download/#{version}/XDeck-#{version}.zip`
   - The in-app update check in `XDeck/View/UpdateButton.swift`, which parses `/tag/([0-9]+\.[0-9]+)` from the redirect URL of `releases/latest`
 - **Runner requirement**: the workflow builds on `macos-26` with Xcode 26 explicitly selected. `XDeck/XDeck.icon` uses the Icon Composer (`.icon`) format introduced in Xcode 26 — older Xcode versions copy it as a plain resource instead of compiling it into the app icon, silently shipping an app with no icon (this happened with the 3.1 release). Don't downgrade the runner/Xcode version without re-verifying the icon compiles.
-- **Signing/notarization**: Developer ID Application cert (Team ID `4GERXBURZN`), notarized via `notarytool`, stapled, then zipped as `XDeck-{version}.zip` and attached to a GitHub Release via `gh release create`.
+- **Signing/notarization**: Developer ID Application cert (Team ID `4GERXBURZN`), notarized via `notarytool`, stapled, then zipped as `XDeck-{version}.zip` and attached to a draft GitHub Release via `gh release create --draft`.
 - **Required repo secrets**: `BUILD_CERTIFICATE_BASE64`, `P12_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` (same Apple Developer account/cert as the `Voxt` project).
-- **Homebrew Cask**: no manual bump needed. The cask has no `livecheck` block, so Homebrew falls back to its default `Git` strategy (lists tags via `git ls-remote`), which correctly picks up these version tags. BrewTestBot periodically opens a PR to `Homebrew/homebrew-cask` bumping `version`/`sha256` — just review and merge it (or run `brew bump-cask-pr --version=X.Y xdeck` to trigger it immediately).
+- **Homebrew Cask**: no manual bump needed. The cask has no `livecheck` block, so Homebrew falls back to its default `Git` strategy (lists tags via `git ls-remote`), which correctly picks up these version tags. Because the tag is public while the release is still a draft, a BrewTestBot run in between can't download `XDeck-X.Y.zip` and skips the bump; it succeeds on a later run once the release is published. BrewTestBot periodically opens a PR to `Homebrew/homebrew-cask` bumping `version`/`sha256` — just review and merge it (or run `brew bump-cask-pr --version=X.Y xdeck` to trigger it immediately).
 
-To release: bump `MARKETING_VERSION` in `project.pbxproj` if desired (the CI build overrides it from the tag anyway), then `git tag X.Y && git push origin X.Y`.
+To release: bump `MARKETING_VERSION` in `project.pbxproj` if desired (the CI build overrides it from the tag anyway), then `git tag X.Y && git push origin X.Y`. After the workflow finishes, check the draft release and publish it (`gh release edit X.Y --draft=false`).

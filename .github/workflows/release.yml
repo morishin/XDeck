@@ -1,8 +1,8 @@
 name: Release
 
 # Pushing a version tag (e.g. "3.1") triggers a release build; after notarization
-# the artifact is attached to GitHub Releases. Tag format must stay "MAJOR.MINOR"
-# with no "v" prefix — it's referenced as-is by the Homebrew Cask formula
+# the artifact is attached to a draft GitHub Release, which is published by hand.
+# Tag format must stay "MAJOR.MINOR" with no "v" prefix — it's referenced as-is by the Homebrew Cask formula
 # (releases/download/#{version}/XDeck-#{version}.zip) and by the in-app update
 # check (UpdateButton.swift), which parses /tag/([0-9]+\.[0-9]+) from the tag URL.
 on:
@@ -98,7 +98,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="$GITHUB_REF_NAME"
+          # Created as a draft so it can be checked before going public; publish it by hand.
+          # Until then, users aren't offered the update (the in-app check follows
+          # releases/latest, which skips drafts) and the Homebrew Cask can't download it.
           gh release create "$GITHUB_REF_NAME" \
             "$RUNNER_TEMP/XDeck-$VERSION.zip" \
             --title "$GITHUB_REF_NAME" \
-            --generate-notes
+            --generate-notes \
+            --draft
