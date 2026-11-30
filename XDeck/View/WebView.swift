@@ -15,6 +15,7 @@ struct WebView: NSViewRepresentable {
 
     var scriptExecutionToken: Int = 0
     var refreshSwitch: Bool = false
+    var hideAds: Bool = false
     var configuration: WKWebViewConfiguration? = nil
 
     func makeNSView(context: Context) -> WKWebView {
@@ -28,6 +29,7 @@ struct WebView: NSViewRepresentable {
         webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15"
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
+        context.coordinator.setHideAds(hideAds, on: webView, applyToCurrentPage: false)
         let request = URLRequest(url: url)
         webView.load(request)
         return webView
@@ -47,6 +49,9 @@ struct WebView: NSViewRepresentable {
             webView.evaluateJavaScript(script)
             context.coordinator.lastHandledScriptToken = scriptExecutionToken
         }
+        if hideAds != context.coordinator.hideAds {
+            context.coordinator.setHideAds(hideAds, on: webView, applyToCurrentPage: true)
+        }
         if webView.pageZoom != pageZoom {
             webView.pageZoom = CGFloat(pageZoom)
         }
@@ -62,6 +67,8 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     var lastUrl: URL
     var refreshSwitch: Bool
     var lastHandledScriptToken: Int
+    private(set) var hideAds = false
+    private let hideAdsUserScript = WebViewConfigurations.hideAdsUserScript
 
     init(owner: WebView) {
         self.owner = owner
@@ -70,6 +77,22 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         self.lastHandledScriptToken = owner.scriptExecutionToken
         super.init()
         owner.configuration?.userContentController.add(self, name: WebViewConfigurations.handlerName)
+    }
+
+    // Adds or removes the Hide Ads user script so that it follows the toggle on later page loads
+    // (including reloads), and applies the change to the current page right away if requested.
+    func setHideAds(_ hideAds: Bool, on webView: WKWebView, applyToCurrentPage: Bool) {
+        self.hideAds = hideAds
+        let userContentController = webView.configuration.userContentController
+        let otherUserScripts = userContentController.userScripts.filter { $0 !== hideAdsUserScript }
+        userContentController.removeAllUserScripts()
+        otherUserScripts.forEach(userContentController.addUserScript)
+        if hideAds {
+            userContentController.addUserScript(hideAdsUserScript)
+        }
+        if applyToCurrentPage {
+            webView.evaluateJavaScript(hideAds ? WebViewConfigurations.hideAds : WebViewConfigurations.showAds)
+        }
     }
 
     // MARK: WKNavigationDelegate

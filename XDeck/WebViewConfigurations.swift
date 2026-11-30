@@ -10,7 +10,6 @@ struct WebViewConfigurations {
         case hidePostArea
         case clickFollowingTab
         case hideSideHeader
-        case hideAds
         case detectMediaOverlay(columnIndex: Int)
 
         var scriptContent: String {
@@ -22,14 +21,13 @@ struct WebViewConfigurations {
             case .hidePostArea: return WebViewConfigurations.hidePostArea
             case .clickFollowingTab: return WebViewConfigurations.clickFollowingTab
             case .hideSideHeader: return WebViewConfigurations.hideSideHeader
-            case .hideAds: return WebViewConfigurations.hideAds
             case .detectMediaOverlay(let columnIndex): return WebViewConfigurations.detectMediaOverlay(columnIndex: columnIndex)
             }
         }
 
         var runAfterLoad: Bool {
             switch self {
-            case .findUserName, .findThemeColor, .clickForYouTab, .clickFollowingTab, .hideSideHeader, .hidePostArea, .hideAds:
+            case .findUserName, .findThemeColor, .clickForYouTab, .clickFollowingTab, .hideSideHeader, .hidePostArea:
                 return true
             case .global, .detectMediaOverlay:
                 return false
@@ -260,6 +258,13 @@ struct WebViewConfigurations {
           return cells;
         }
         """
+
+    // Injected into every page load while Hide Ads is on. It's a separate user script from the ones
+    // built by makeConfiguration so that WebView can add or remove it when the toggle changes;
+    // otherwise a reload would keep running whatever was injected when the web view was created.
+    static var hideAdsUserScript: WKUserScript {
+        WKUserScript(source: wrapOnLoad(contents: [hideAds]), injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
 
     static let hideAds: String = """
         \(findAdCells)
