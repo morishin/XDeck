@@ -188,14 +188,30 @@ struct WebViewConfigurations {
         }
         """
 
-    static let hideAds: String = """
-        function hideAds() {
-          const cells = document.querySelectorAll('div[data-testid="cellInnerDiv"]');
-          cells.forEach((cell) => {
-            // Ads carry *-impression-pixel elements; placementTracking alone also wraps regular video tweets
-            if (cell.querySelector('[data-testid$="-impression-pixel"]')) {
-              cell.style.display = "none";
+    // X serves some accounts a UI without data-testid attributes, so ads are found by structure
+    // only: an ad is a post (article) without a timestamp (<time>), and its timeline cell is the
+    // ancestor that the virtualized list positions with translateY.
+    private static let findAdCells: String = """
+        function findAdCells() {
+          const cells = new Set();
+          document.querySelectorAll('article').forEach((article) => {
+            if (article.querySelector('time')) return;
+            let cell = article.parentElement;
+            while (cell && !cell.style.transform.includes('translateY')) {
+              cell = cell.parentElement;
             }
+            if (cell) cells.add(cell);
+          });
+          return cells;
+        }
+        """
+
+    static let hideAds: String = """
+        \(findAdCells)
+
+        function hideAds() {
+          findAdCells().forEach((cell) => {
+            cell.style.display = "none";
           });
         }
 
@@ -224,11 +240,10 @@ struct WebViewConfigurations {
             window.hideAdsMutationObserver = null;
           }
 
-          const cells = document.querySelectorAll('div[data-testid="cellInnerDiv"]');
-          cells.forEach((cell) => {
-            if (cell.querySelector('[data-testid$="-impression-pixel"]')) {
-              cell.style.display = "flex";
-            }
+          \(findAdCells)
+
+          findAdCells().forEach((cell) => {
+            cell.style.display = "flex";
           });
         })();
     """
