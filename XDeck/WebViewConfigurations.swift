@@ -206,14 +206,33 @@ struct WebViewConfigurations {
         }
         """
 
-    static let hideAds: String = """
-        function hideAds() {
-          const cells = document.querySelectorAll('div[data-testid="cellInnerDiv"]');
-          cells.forEach((cell) => {
-            // Ads carry *-impression-pixel elements; placementTracking alone also wraps regular video tweets
-            if (cell.querySelector('[data-testid$="-impression-pixel"]')) {
-              cell.style.display = "none";
+    // X serves some accounts a UI without data-testid attributes, so ads are found by structure
+    // only. An ad is a post (article) without a timestamp (<time>): regular posts link to their
+    // permalink with a <time>, ads don't. Its timeline cell is the outermost ancestor that contains
+    // no other post, since the cells are siblings. If no such ancestor has another post next to it
+    // (e.g. the ad is the only post on the page), hide just the article rather than risk hiding
+    // unrelated content.
+    private static let findAdCells: String = """
+        function findAdCells() {
+          const cells = new Set();
+          document.querySelectorAll('article').forEach((article) => {
+            if (article.querySelector('time')) return;
+            let cell = article;
+            while (cell.parentElement && cell.parentElement.querySelectorAll('article').length === 1) {
+              cell = cell.parentElement;
             }
+            cells.add(cell.parentElement ? cell : article);
+          });
+          return cells;
+        }
+        """
+
+    static let hideAds: String = """
+        \(findAdCells)
+
+        function hideAds() {
+          findAdCells().forEach((cell) => {
+            cell.style.display = "none";
           });
         }
 
@@ -242,11 +261,10 @@ struct WebViewConfigurations {
             window.hideAdsMutationObserver = null;
           }
 
-          const cells = document.querySelectorAll('div[data-testid="cellInnerDiv"]');
-          cells.forEach((cell) => {
-            if (cell.querySelector('[data-testid$="-impression-pixel"]')) {
-              cell.style.display = "flex";
-            }
+          \(findAdCells)
+
+          findAdCells().forEach((cell) => {
+            cell.style.display = "flex";
           });
         })();
     """
