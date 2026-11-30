@@ -220,19 +220,24 @@ struct WebViewConfigurations {
         """
 
     // X serves some accounts a UI without data-testid attributes, so ads are found by structure
-    // only. A regular post (article) links to its own permalink (/<user>/status/<id>) from its
-    // date, while an ad doesn't (it only links to e.g. /<user>/status/<id>/analytics). The date
-    // isn't always a <time> element and its text is localized, so only the link's href is used.
-    // If most posts on the page look like ads, the page structure must have changed, so hide
-    // nothing rather than every post.
+    // only. A regular post (a top-level article; quoted posts may be nested articles) links to its
+    // own permalink (/<user>/status/<id>) from its date, while an ad doesn't (it only links to e.g.
+    // /<user>/status/<id>/analytics). The date isn't always a <time> element and its text is
+    // localized, so only the link's href is used. Posts that haven't rendered any content yet are
+    // left alone. If most posts on the page look like ads, the page structure must have changed,
+    // so hide nothing rather than every post.
     //
     // An ad's timeline cell is the outermost ancestor that contains no other post, since the cells
     // are siblings. If no such ancestor has another post next to it (e.g. the ad is the only post
     // on the page), hide just the article rather than risk hiding unrelated content.
+    //
+    // Ads are collapsed with a marker attribute and a stylesheet rather than display: none, since
+    // the timeline is a virtualized list that has to keep measuring its cells. The marker is
+    // recomputed on every pass, so a post misjudged while it was still loading comes back.
     private static let findAdCells: String = """
         function findAdCells() {
           const permalink = /^\\/\\w+\\/status\\/\\d+$/;
-          const isAd = (article) => ![...article.querySelectorAll('a[href]')].some((link) => {
+          const hasPermalink = (post) => [...post.querySelectorAll('a[href]')].some((link) => {
             try {
               const url = new URL(link.href);
               return url.origin === location.origin && permalink.test(url.pathname);
@@ -240,16 +245,17 @@ struct WebViewConfigurations {
               return false;
             }
           });
-          const articles = [...document.querySelectorAll('article')];
-          const ads = articles.filter(isAd);
+          const posts = [...document.querySelectorAll('article')].filter((article) => !article.parentElement?.closest('article'));
+          const ads = posts.filter((post) => post.textContent.trim() && !hasPermalink(post));
           const cells = new Set();
-          if (ads.length * 2 > articles.length) return cells;
-          ads.forEach((article) => {
-            let cell = article;
-            while (cell.parentElement && cell.parentElement.querySelectorAll('article').length === 1) {
+          if (ads.length * 2 > posts.length) return cells;
+          const postCount = (element) => posts.filter((post) => element.contains(post)).length;
+          ads.forEach((ad) => {
+            let cell = ad;
+            while (cell.parentElement && postCount(cell.parentElement) === 1) {
               cell = cell.parentElement;
             }
-            cells.add(cell.parentElement ? cell : article);
+            cells.add(cell.parentElement ? cell : ad);
           });
           return cells;
         }
@@ -259,9 +265,17 @@ struct WebViewConfigurations {
         \(findAdCells)
 
         function hideAds() {
-          findAdCells().forEach((cell) => {
-            cell.style.display = "none";
+          if (!document.getElementById('xdeck-hide-ads')) {
+            const style = document.createElement('style');
+            style.id = 'xdeck-hide-ads';
+            style.textContent = '[data-xdeck-ad] { height: 1px !important; min-height: 0 !important; overflow: hidden !important; padding: 0 !important; border: 0 !important; visibility: hidden !important; }';
+            document.head.appendChild(style);
+          }
+          const cells = findAdCells();
+          document.querySelectorAll('[data-xdeck-ad]').forEach((element) => {
+            if (!cells.has(element)) element.removeAttribute('data-xdeck-ad');
           });
+          cells.forEach((cell) => cell.setAttribute('data-xdeck-ad', ''));
         }
 
         if (!window.hideAdsMutationObserver) {
@@ -289,11 +303,7 @@ struct WebViewConfigurations {
             window.hideAdsMutationObserver = null;
           }
 
-          \(findAdCells)
-
-          findAdCells().forEach((cell) => {
-            cell.style.display = "flex";
-          });
+          document.querySelectorAll('[data-xdeck-ad]').forEach((element) => element.removeAttribute('data-xdeck-ad'));
         })();
     """
 
