@@ -189,18 +189,21 @@ struct WebViewConfigurations {
         """
 
     // X serves some accounts a UI without data-testid attributes, so ads are found by structure
-    // only: an ad is a post (article) without a timestamp (<time>), and its timeline cell is the
-    // ancestor that the virtualized list positions with translateY.
+    // only. An ad is a post (article) without a timestamp (<time>): regular posts link to their
+    // permalink with a <time>, ads don't. Its timeline cell is the outermost ancestor that contains
+    // no other post, since the cells are siblings. If no such ancestor has another post next to it
+    // (e.g. the ad is the only post on the page), hide just the article rather than risk hiding
+    // unrelated content.
     private static let findAdCells: String = """
         function findAdCells() {
           const cells = new Set();
           document.querySelectorAll('article').forEach((article) => {
             if (article.querySelector('time')) return;
-            let cell = article.parentElement;
-            while (cell && !cell.style.transform.includes('translateY')) {
+            let cell = article;
+            while (cell.parentElement && cell.parentElement.querySelectorAll('article').length === 1) {
               cell = cell.parentElement;
             }
-            if (cell) cells.add(cell);
+            cells.add(cell.parentElement ? cell : article);
           });
           return cells;
         }
