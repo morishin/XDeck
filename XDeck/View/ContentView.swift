@@ -119,7 +119,7 @@ struct ContentView: View {
             if isLeftMostXColumn {
                 scripts.append(.findThemeColor)
             } else if column.isXColumn {
-                scripts.append(contentsOf: [.hideSideHeader, .hidePostArea])
+                scripts.append(contentsOf: [.hideSideHeader, .hideBottomBar, .hidePostArea])
             }
             return scripts
         }()

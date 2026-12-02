@@ -10,6 +10,7 @@ struct WebViewConfigurations {
         case hidePostArea
         case clickFollowingTab
         case hideSideHeader
+        case hideBottomBar
         case detectMediaOverlay(columnIndex: Int)
 
         var scriptContent: String {
@@ -21,13 +22,14 @@ struct WebViewConfigurations {
             case .hidePostArea: return WebViewConfigurations.hidePostArea
             case .clickFollowingTab: return WebViewConfigurations.clickFollowingTab
             case .hideSideHeader: return WebViewConfigurations.hideSideHeader
+            case .hideBottomBar: return WebViewConfigurations.hideBottomBar
             case .detectMediaOverlay(let columnIndex): return WebViewConfigurations.detectMediaOverlay(columnIndex: columnIndex)
             }
         }
 
         var runAfterLoad: Bool {
             switch self {
-            case .findUserName, .findThemeColor, .clickForYouTab, .clickFollowingTab, .hideSideHeader, .hidePostArea:
+            case .findUserName, .findThemeColor, .clickForYouTab, .clickFollowingTab, .hideSideHeader, .hideBottomBar, .hidePostArea:
                 return true
             case .global, .detectMediaOverlay:
                 return false
@@ -150,6 +152,33 @@ struct WebViewConfigurations {
             reportWhenStable();
         });
     """
+
+    // Some X UIs show a bottom tab bar (home, search, notifications, chat, ...) in narrow columns.
+    // In the columns after the first one it only repeats the first column's side menu, so hide it
+    // there. Based on the fix suggested in https://github.com/morishin/XDeck/issues/48, but
+    // without polling: the bar is the nav outside <header> (the side menu, already hidden in these
+    // columns) that links to both /home and /notifications. It's marked on DOM changes (debounced)
+    // and hidden by a stylesheet, together with its sticky container if it has one.
+    private static let hideBottomBar: String = """
+        const markBottomBar = () => {
+          document.querySelectorAll('nav:has(a[href="/home"]):has(a[href="/notifications"])').forEach((nav) => {
+            if (nav.closest('header')) return;
+            const parent = nav.parentElement;
+            const bar = parent && getComputedStyle(parent).position === 'sticky' ? parent : nav;
+            bar.setAttribute('data-xdeck-bottom-bar', '');
+          });
+        };
+
+        const style = document.createElement('style');
+        style.textContent = '[data-xdeck-bottom-bar] { display: none !important; }';
+        document.head.appendChild(style);
+        let markBottomBarTimer;
+        new MutationObserver(() => {
+          clearTimeout(markBottomBarTimer);
+          markBottomBarTimer = setTimeout(markBottomBar, 100);
+        }).observe(document.body, { childList: true, subtree: true });
+        markBottomBar();
+        """
 
     private static let hideSideHeader: String = """
         const style = document.createElement('style');
