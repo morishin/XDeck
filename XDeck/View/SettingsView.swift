@@ -96,6 +96,10 @@ final class SettingsModel: ObservableObject {
         NSWorkspace.shared.open(AppConfig.configFileUrl)
     }
 
+    func openFolder() {
+        NSWorkspace.shared.open(AppConfig.configDirectoryUrl)
+    }
+
     func showInFinder() {
         NSWorkspace.shared.activateFileViewerSelecting([AppConfig.configFileUrl])
     }
@@ -178,28 +182,14 @@ struct SettingsView: View {
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // On its own line: it doesn't fit next to the buttons.
+            if model.needsRestart && !model.isDirty {
+                Text("Restart XDeck to apply changes.")
+                    .foregroundStyle(.secondary)
+            }
             HStack {
-                Button {
-                    model.openFile()
-                } label: {
-                    Text("settings.json")
-                        .font(.footnote)
-                        .underline()
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Open the settings file in an editor")
-                .onHover { inside in
-                    if inside {
-                        NSCursor.pointingHand.push()
-                    } else {
-                        NSCursor.pop()
-                    }
-                }
-                if model.needsRestart && !model.isDirty {
-                    Text("Restart XDeck to apply changes.")
-                        .foregroundStyle(.secondary)
-                }
+                // Holds settings.json and the rules' files.
+                Button("Open Settings Folder") { model.openFolder() }
                 Spacer()
                 Button("Cancel") {
                     model.reload()
