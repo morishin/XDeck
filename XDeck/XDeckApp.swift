@@ -7,6 +7,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // unreliable. Clearing it before the window is created keeps the initial size
     // deterministic and driven by the current config on every launch.
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // nil follows the system. The web views take their theme from this too.
+        NSApp.appearance = (try? AppConfig.launch.get())?.theme?.appearance
+
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("NSWindow Frame ") {
             defaults.removeObject(forKey: key)
@@ -20,6 +23,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Keeps the app running after ⌘W so that reopening the window from the Dock restores it as it was.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
+private extension AppConfig.Theme {
+    var appearance: NSAppearance? {
+        switch self {
+        case .system: return nil
+        case .light: return NSAppearance(named: .aqua)
+        case .dark: return NSAppearance(named: .darkAqua)
+        }
+    }
 }
 
 @main

@@ -49,18 +49,16 @@ struct ContentView: View {
     var appConfig: AppConfig
 
     @AppStorage("pageZoom") var pageZoom: Double = 1
-    @AppStorage("isDarkMode") var isDarkMode: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
     @AppStorage("hideAds") var hideAds: Bool = false
 
     @State var isLoading: Bool = false
     @State var isShowingAlert: Bool = false
     @State var alertMessage: String? = nil
-    @State var backgroundColor: Color = .white
+    // The theme color the page reported. Until it has, a default for the current theme is used.
+    @State var pageColor: Color? = nil
 
     @State var refreshSwitch: Bool = false
-    @State var scriptExecutionRequest: String? = nil
-    @State var scriptExecutionToken: Int = 0
-    @State var isDarkModeUpdating: Bool = false
 
     @State var webViewMessage: String? = nil
     @State var loginViewMessage: String? = nil
@@ -75,23 +73,17 @@ struct ContentView: View {
     @State var profileUrl: URL? = nil
 
     private static let sideHeaderWidth: CGFloat = AppConfig.sideHeaderWidth
-    // Covers the reload plus the theme-color stabilization debounce in findThemeColor; acts as a
-    // fallback in case the confirmation message from the page never arrives.
-    private static let darkModeUpdateTimeout: TimeInterval = 5
-    private static func defaultBackgroundColor(isDarkMode: Bool) -> Color {
-        isDarkMode ? Color(hex: "#17202A") : Color(hex: "#FFFFFF")
+    private var backgroundColor: Color {
+        pageColor ?? Self.defaultBackgroundColor(for: colorScheme)
+    }
+    private static func defaultBackgroundColor(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark ? Color(hex: "#17202A") : Color(hex: "#FFFFFF")
     }
     private static func borderColor(for backgroundColor: Color) -> Color {
         backgroundColor == Color.white ? Color(hex: "#EFF3F4") : Color(hex: "#38444D")
     }
     private static func textColor(for backgroundColor: Color) -> Color {
         backgroundColor == Color.white ? Color(hex: "#536471") : Color(hex: "#8b98a5")
-    }
-    private static func setNightModeCookieScript(isDarkMode: Bool) -> String {
-        return """
-                document.cookie = "night_mode=\(isDarkMode ? 1 : 0); domain=.x.com; path=/";
-                location.reload();
-            """
     }
 
     init(appConfig: AppConfig) {
@@ -127,8 +119,6 @@ struct ContentView: View {
             WebView(
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
-                scriptExecutionRequest: scriptExecutionRequest,
-                scriptExecutionToken: scriptExecutionToken,
                 refreshSwitch: refreshSwitch,
                 hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
@@ -138,8 +128,6 @@ struct ContentView: View {
             WebView(
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
-                scriptExecutionRequest: scriptExecutionRequest,
-                scriptExecutionToken: scriptExecutionToken,
                 refreshSwitch: refreshSwitch,
                 hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
@@ -150,8 +138,6 @@ struct ContentView: View {
                 isLoading: $isLoading, url: $notificationsUrl,
                 alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
-                scriptExecutionRequest: scriptExecutionRequest,
-                scriptExecutionToken: scriptExecutionToken,
                 refreshSwitch: refreshSwitch,
                 hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
@@ -162,8 +148,6 @@ struct ContentView: View {
                 WebView(
                     isLoading: $isLoading, url: url, alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
-                    scriptExecutionRequest: column.isXColumn ? scriptExecutionRequest : nil,
-                    scriptExecutionToken: column.isXColumn ? scriptExecutionToken : 0,
                     refreshSwitch: refreshSwitch,
                     hideAds: hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
@@ -175,8 +159,6 @@ struct ContentView: View {
                 WebView(
                     isLoading: $isLoading, url: .constant(url), alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
-                    scriptExecutionRequest: scriptExecutionRequest,
-                    scriptExecutionToken: scriptExecutionToken,
                     refreshSwitch: refreshSwitch,
                     hideAds: hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
@@ -295,20 +277,6 @@ struct ContentView: View {
                                 ScrollView(.horizontal) {
                                     HStack(spacing: 24) {
                                         UpdateButton()
-                                        AppearanceToggle(isOn: $isDarkMode) { }
-                                            .disabled(isDarkModeUpdating)
-                                            .onChange(of: isDarkMode) { newValue in
-                                                scriptExecutionRequest = Self.setNightModeCookieScript(isDarkMode: isDarkMode)
-                                                scriptExecutionToken += 1
-                                                backgroundColor = Self.defaultBackgroundColor(isDarkMode: isDarkMode)
-                                                isDarkModeUpdating = true
-                                                let requestToken = scriptExecutionToken
-                                                DispatchQueue.main.asyncAfter(deadline: .now() + Self.darkModeUpdateTimeout) {
-                                                    if scriptExecutionToken == requestToken {
-                                                        isDarkModeUpdating = false
-                                                    }
-                                                }
-                                            }
                                         Text("⌘+ Zoom In")
                                             .foregroundColor(Self.textColor(for: backgroundColor))
                                         Text("⌘- Zoom out")
@@ -361,7 +329,7 @@ struct ContentView: View {
                         }
                     }
                     .onPreferenceChange(ContentWidthPreferenceKey.self) { measuredContentWidth = $0 }
-                    .colorScheme(isDarkMode ? .dark : .light)
+                    .onChange(of: colorScheme) { _ in pageColor = nil }
                     // The onChange modifiers for loginViewMessage, webViewMessage, and alertMessage remain unchanged.
                     .onChange(of: loginViewMessage) { loginViewMessage in
                         if let messageText = loginViewMessage,
@@ -374,8 +342,7 @@ struct ContentView: View {
                                 }
                             case .themeColor:
                                 let color = Color(hex: message.body)
-                                backgroundColor = color
-                                isDarkMode = color != Color.white
+                                pageColor = color
                             case .openPost:
                                 break
                             case .mediaOverlay:
@@ -394,9 +361,7 @@ struct ContentView: View {
                                 }
                             case .themeColor:
                                 let color = Color(hex: message.body)
-                                backgroundColor = color
-                                isDarkMode = color != Color.white
-                                isDarkModeUpdating = false
+                                pageColor = color
                             case .openPost:
                                 break
                             case .mediaOverlay:

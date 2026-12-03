@@ -319,6 +319,24 @@ struct WebViewConfigurations {
         }
         """
 
+    // X picks its theme from the night_mode cookie: 0 is light, anything else is one of its dark
+    // themes, which is left as the user picked it on X.
+    static func themeScript(isDark: Bool) -> String {
+        """
+        (() => {
+          const mode = document.cookie.match(/(?:^|;\\s*)night_mode=(\\d+)/)?.[1];
+          if (mode === undefined || (mode !== '0') !== \(isDark)) {
+            document.cookie = 'night_mode=\(isDark ? 1 : 0); domain=.x.com; path=/; max-age=31536000';
+          }
+        })();
+        """
+    }
+
+    // Like hideAdsUserScript, added and replaced by WebView as the theme changes.
+    static func themeUserScript(isDark: Bool) -> WKUserScript {
+        WKUserScript(source: themeScript(isDark: isDark), injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
+
     // Injected into every page load while Hide Ads is on. It's a separate user script from the ones
     // built by makeConfiguration so that WebView can add or remove it when the toggle changes;
     // otherwise a reload would keep running whatever was injected when the web view was created.

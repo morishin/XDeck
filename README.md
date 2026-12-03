@@ -60,4 +60,6 @@ In the Rules tab of the settings, add a rule with CSS and/or JavaScript and chec
 
 The code is stored as files next to `settings.json`, so you can also edit it in your own editor: `rules/<rule id>/style.css` and `script.js`.
 
+Optional: `"theme"` is `"system"` (default), `"light"` or `"dark"`.
+
 Optional: `"videoAutoplay": false` stops videos from playing automatically (restart XDeck to apply). When the key is missing, they autoplay as before.

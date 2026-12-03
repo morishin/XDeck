@@ -12,8 +12,13 @@ struct AppConfig: Decodable, Equatable {
 
     var columnWidth: Int?
     var videoAutoplay: Bool?
+    var theme: Theme?
     var columns: [Column]
     var rules: [Rule]?
+
+    enum Theme: String, Decodable, CaseIterable {
+        case system, light, dark
+    }
 
     /// Custom CSS and JavaScript. The columns list the ids of the rules applied to them.
     struct Rule: Decodable, Equatable {

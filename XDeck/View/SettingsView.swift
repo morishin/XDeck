@@ -223,6 +223,13 @@ private struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section {
+                Picker("Theme", selection: $model.draft.theme) {
+                    Text("Follow System").tag(AppConfig.Theme.system)
+                    Text("Light").tag(AppConfig.Theme.light)
+                    Text("Dark").tag(AppConfig.Theme.dark)
+                }
+            }
+            Section {
                 Picker("Column width", selection: $model.draft.isColumnWidthFixed) {
                     Text("Automatic").tag(false)
                     Text("Fixed").tag(true)

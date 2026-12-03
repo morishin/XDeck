@@ -11,6 +11,10 @@
     "videoAutoplay": {
       "type": "boolean"
     },
+    "theme": {
+      "type": "string",
+      "enum": ["system", "light", "dark"]
+    },
     "rules": {
       "type": "array",
       "items": {
