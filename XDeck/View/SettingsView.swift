@@ -4,11 +4,15 @@ import AppKit
 @MainActor
 final class SettingsModel: ObservableObject {
     @Published var draft = SettingsDraft(isColumnWidthFixed: false, columnWidth: "", videoAutoplay: true, columns: [])
+    // Stored in UserDefaults rather than settings.json, but saved along with it.
+    @Published var hideAds = false
+    private var savedHideAds = false
     @Published var errorMessage: String?
     @Published var isShowingConflict = false
     @Published private(set) var file: SettingsFile?
     @Published private(set) var loadError: String?
     private var baseline: SettingsDraft?
+    private static let hideAdsKey = "hideAds"
 
     init() {
         reload()
@@ -16,7 +20,7 @@ final class SettingsModel: ObservableObject {
 
     var isDirty: Bool {
         guard let baseline else { return false }
-        return draft != baseline
+        return draft != baseline || hideAds != savedHideAds
     }
 
     var needsRestart: Bool {
@@ -26,6 +30,8 @@ final class SettingsModel: ObservableObject {
 
     func reload() {
         errorMessage = nil
+        savedHideAds = UserDefaults.standard.bool(forKey: Self.hideAdsKey)
+        hideAds = savedHideAds
         do {
             let file = try SettingsFile.load()
             self.file = file
@@ -57,12 +63,16 @@ final class SettingsModel: ObservableObject {
         guard let file, let baseline, draft.validationError == nil else { return false }
         errorMessage = nil
         do {
-            let current = try SettingsFile.load()
-            if current.data != file.data && !overwritingOutsideChanges {
-                isShowingConflict = true
-                return false
+            // Leave the file alone (and its formatting) if nothing in it changed.
+            if draft != baseline {
+                let current = try SettingsFile.load()
+                if current.data != file.data && !overwritingOutsideChanges {
+                    isShowingConflict = true
+                    return false
+                }
+                try SettingsFile.write(current.data(applying: draft, changedFrom: baseline))
             }
-            try SettingsFile.write(current.data(applying: draft, changedFrom: baseline))
+            UserDefaults.standard.set(hideAds, forKey: Self.hideAdsKey)
             reload()
             return true
         } catch {
@@ -74,6 +84,7 @@ final class SettingsModel: ObservableObject {
     func resetToDefaults() {
         do {
             try SettingsFile.resetToDefaults(defaultData: AppConfig.defaultConfigData())
+            UserDefaults.standard.removeObject(forKey: Self.hideAdsKey)
             reload()
         } catch {
             errorMessage = error.localizedDescription
@@ -104,7 +115,17 @@ final class SettingsModel: ObservableObject {
 }
 
 struct SettingsView: View {
+    private enum SettingsTab {
+        case general, columns, about
+    }
+
     @ObservedObject var model: SettingsModel
+    @State private var tab = SettingsTab.general
+
+    // The About tab has nothing to save, unless there are changes pending from the other tabs.
+    private var showsFooter: Bool {
+        tab != .about || model.isDirty || model.needsRestart
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -112,15 +133,22 @@ struct SettingsView: View {
                 ConfigErrorView(model: model)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                TabView {
+                TabView(selection: $tab) {
                     GeneralSettingsView(model: model)
                         .tabItem { Label("General", systemImage: "gearshape") }
+                        .tag(SettingsTab.general)
                     ColumnsSettingsView(model: model)
                         .tabItem { Label("Columns", systemImage: "rectangle.split.3x1") }
+                        .tag(SettingsTab.columns)
+                    AboutView()
+                        .tabItem { Label("About", systemImage: "info.circle") }
+                        .tag(SettingsTab.about)
                 }
-                Divider()
-                footer
-                    .padding()
+                if showsFooter {
+                    Divider()
+                    footer
+                        .padding()
+                }
             }
         }
         .frame(width: 500, height: 480)
@@ -129,7 +157,7 @@ struct SettingsView: View {
             model.reloadIfClean()
         }
         .background(WindowCloseGuard(hasUnsavedChanges: { model.isDirty }, discardChanges: { model.reload() }))
-        .alert("settings.json was changed outside XDeck", isPresented: $model.isShowingConflict) {
+        .alert("The settings file was changed outside XDeck", isPresented: $model.isShowingConflict) {
             Button("Reload") { model.reload() }
             Button("Overwrite and Restart") { model.saveAndRestart(overwritingOutsideChanges: true) }
             Button("Cancel", role: .cancel) {}
@@ -146,6 +174,23 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
+                Button {
+                    model.openFile()
+                } label: {
+                    Text("settings.json")
+                        .font(.footnote)
+                        .underline()
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Open the settings file in an editor")
+                .onHover { inside in
+                    if inside {
+                        NSCursor.pointingHand.push()
+                    } else {
+                        NSCursor.pop()
+                    }
+                }
                 if model.needsRestart && !model.isDirty {
                     Text("Restart XDeck to apply changes.")
                         .foregroundStyle(.secondary)
@@ -186,14 +231,11 @@ private struct GeneralSettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
+                Toggle("Hide ads", isOn: $model.hideAds)
                 Toggle("Autoplay videos", isOn: $model.draft.videoAutoplay)
             }
             Section {
-                LabeledContent("settings.json") {
-                    Button("Open") { model.openFile() }
-                    Button("Show in Finder") { model.showInFinder() }
-                }
-                LabeledContent("Default settings") {
+                LabeledContent("Reset all columns and options") {
                     ResetToDefaultsButton(model: model)
                 }
             }
@@ -319,7 +361,7 @@ private struct ResetToDefaultsButton: View {
                 Button("Reset", role: .destructive) { model.resetToDefaults() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("The current settings.json is saved as settings.json.bak, replacing any earlier backup.")
+                Text("All columns and options return to their defaults. The current settings.json is saved as settings.json.bak, replacing any earlier backup.")
             }
     }
 }

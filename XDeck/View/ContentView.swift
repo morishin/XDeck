@@ -74,8 +74,6 @@ struct ContentView: View {
     @State var notificationsUrl: URL = URL(string: "https://x.com/notifications")!
     @State var profileUrl: URL? = nil
 
-    @Environment(\.openURL) private var openURL
-
     private static let sideHeaderWidth: CGFloat = AppConfig.sideHeaderWidth
     // Covers the reload plus the theme-color stabilization debounce in findThemeColor; acts as a
     // fallback in case the confirmation message from the page never arrives.
@@ -295,24 +293,7 @@ struct ContentView: View {
 
                                 ScrollView(.horizontal) {
                                     HStack(spacing: 24) {
-                                        HStack(spacing: 8) {
-                                            Button {
-                                                openURL(URL(string: "https://github.com/morishin/XDeck")!)
-                                            } label: {
-                                                GitHubIcon()
-                                                    .foregroundColor(Self.textColor(for: backgroundColor))
-                                                    .frame(width: 20, height: 20)
-                                            }
-                                            .buttonStyle(.plain)
-                                            .onHover { inside in
-                                                if inside {
-                                                    NSCursor.pointingHand.push()
-                                                } else {
-                                                    NSCursor.pop()
-                                                }
-                                            }
-                                            UpdateButton()
-                                        }
+                                        UpdateButton()
                                         AppearanceToggle(isOn: $isDarkMode) { }
                                             .disabled(isDarkModeUpdating)
                                             .onChange(of: isDarkMode) { newValue in
@@ -327,26 +308,6 @@ struct ContentView: View {
                                                     }
                                                 }
                                             }
-                                        HideAdsToggle(isOn: $hideAds) { Text("Hide Ads") }
-                                        Button {
-                                            openURL(URL(string: "https://github.com/sponsors/morishin?frequency=one-time")!)
-                                        } label: {
-                                            Label {
-                                                Text("Buy me a coffee")
-                                                    .foregroundStyle(Color(nsColor: .textColor))
-                                            } icon: {
-                                                Image(systemName: "cup.and.saucer.fill")
-                                                    .frame(width: 16, height: 16)
-                                            }
-                                        }
-                                        .buttonStyle(.bordered)
-                                        .onHover { inside in
-                                            if inside {
-                                                NSCursor.pointingHand.push()
-                                            } else {
-                                                NSCursor.pop()
-                                            }
-                                        }
                                         Text("⌘+ Zoom In")
                                             .foregroundColor(Self.textColor(for: backgroundColor))
                                         Text("⌘- Zoom out")
