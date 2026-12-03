@@ -1,7 +1,7 @@
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    // SwiftUI's WindowGroup persists the window frame to UserDefaults under an
+    // SwiftUI persists the window frame to UserDefaults under an
     // auto-generated "NSWindow Frame ..." key and restores it on every launch, which
     // overrides `.defaultSize` and makes the configured columnWidth-based initial size
     // unreliable. Clearing it before the window is created keeps the initial size
@@ -17,6 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // overrides `.defaultSize` and makes the configured columnWidth-based initial size unreliable.
     func applicationShouldRestoreApplicationState(_ app: NSApplication) -> Bool { false }
     func applicationShouldSaveApplicationState(_ app: NSApplication) -> Bool { false }
+
+    // Keeps the app running after ⌘W so that reopening the window from the Dock restores it as it was.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
 @main
@@ -25,7 +28,8 @@ struct XDeckApp: App {
     private let appConfig = AppConfig.loadConfig()
 
     var body: some Scene {
-        WindowGroup {
+        // Not WindowGroup, which discards a window's views (and so the web views) when it's closed.
+        Window("XDeck", id: "main") {
             if let appConfig {
                 ContentView(appConfig: appConfig)
             } else {
