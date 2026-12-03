@@ -228,6 +228,7 @@ private struct GeneralSettingsView: View {
                     Text("Light").tag(AppConfig.Theme.light)
                     Text("Dark").tag(AppConfig.Theme.dark)
                 }
+                Toggle("Show bottom bar", isOn: $model.draft.showBottomBar)
             }
             Section {
                 Picker("Column width", selection: $model.draft.isColumnWidthFixed) {

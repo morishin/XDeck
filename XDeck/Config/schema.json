@@ -11,6 +11,9 @@
     "videoAutoplay": {
       "type": "boolean"
     },
+    "showBottomBar": {
+      "type": "boolean"
+    },
     "theme": {
       "type": "string",
       "enum": ["system", "light", "dark"]

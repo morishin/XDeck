@@ -62,4 +62,6 @@ The code is stored as files next to `settings.json`, so you can also edit it in 
 
 Optional: `"theme"` is `"system"` (default), `"light"` or `"dark"`.
 
+Optional: `"showBottomBar": false` hides the bar under the columns. Settings stay available with `⌘,`, and updates can be checked in its About tab.
+
 Optional: `"videoAutoplay": false` stops videos from playing automatically (restart XDeck to apply). When the key is missing, they autoplay as before.

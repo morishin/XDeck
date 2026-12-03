@@ -274,41 +274,43 @@ struct ContentView: View {
                                     Alert(title: Text(alertMessage ?? ""))
                                 }
 
-                                ScrollView(.horizontal) {
-                                    HStack(spacing: 24) {
-                                        UpdateButton()
-                                        Text("⌘+ Zoom In")
-                                            .foregroundColor(Self.textColor(for: backgroundColor))
-                                        Text("⌘- Zoom out")
-                                            .foregroundColor(Self.textColor(for: backgroundColor))
-                                        Text("⌘. Reset Zoom")
-                                            .foregroundColor(Self.textColor(for: backgroundColor))
-                                        Text("⌘R Refresh")
-                                            .foregroundColor(Self.textColor(for: backgroundColor))
-                                        if isWindowFittingEnabled {
-                                            Text("⌘F Fit Window")
+                                if appConfig.showBottomBar ?? true {
+                                    ScrollView(.horizontal) {
+                                        HStack(spacing: 24) {
+                                            UpdateButton()
+                                            Text("⌘+ Zoom In")
                                                 .foregroundColor(Self.textColor(for: backgroundColor))
-                                        }
-                                        OpenSettingsButton {
-                                            Text("⌘, Settings")
+                                            Text("⌘- Zoom out")
                                                 .foregroundColor(Self.textColor(for: backgroundColor))
+                                            Text("⌘. Reset Zoom")
+                                                .foregroundColor(Self.textColor(for: backgroundColor))
+                                            Text("⌘R Refresh")
+                                                .foregroundColor(Self.textColor(for: backgroundColor))
+                                            if isWindowFittingEnabled {
+                                                Text("⌘F Fit Window")
+                                                    .foregroundColor(Self.textColor(for: backgroundColor))
+                                            }
+                                            OpenSettingsButton {
+                                                Text("⌘, Settings")
+                                                    .foregroundColor(Self.textColor(for: backgroundColor))
+                                            }
+                                            .buttonStyle(.plain)
+                                            Spacer()
                                         }
-                                        .buttonStyle(.plain)
-                                        Spacer()
+                                        // Without this, the trailing Spacer expands to fill whatever width the
+                                        // enclosing ScrollView proposes, making this row's measured width track the
+                                        // window's current width instead of its own natural content width.
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .foregroundColor(Self.textColor(for: backgroundColor))
+                                        .padding()
+                                        .frame(minWidth: geometry.size.width, alignment: .leading)
+                                        .overlay(
+                                            Rectangle()
+                                                .frame(height: 1, alignment: .top)
+                                                .foregroundColor(Self.borderColor(for: backgroundColor)),
+                                            alignment: .top
+                                        )
                                     }
-                                    // Without this, the trailing Spacer expands to fill whatever width the
-                                    // enclosing ScrollView proposes, making this row's measured width track the
-                                    // window's current width instead of its own natural content width.
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .foregroundColor(Self.textColor(for: backgroundColor))
-                                    .padding()
-                                    .frame(minWidth: geometry.size.width, alignment: .leading)
-                                    .overlay(
-                                        Rectangle()
-                                            .frame(height: 1, alignment: .top)
-                                            .foregroundColor(Self.borderColor(for: backgroundColor)),
-                                        alignment: .top
-                                    )
                                 }
                             }
                         } else {

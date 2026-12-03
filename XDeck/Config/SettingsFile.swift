@@ -46,6 +46,7 @@ struct SettingsDraft: Equatable {
     var columns: [Column]
     var rules: [Rule] = []
     var theme = AppConfig.Theme.system
+    var showBottomBar = true
 
     mutating func removeRule(id: Rule.ID) {
         rules.removeAll { $0.id == id }
@@ -163,7 +164,7 @@ struct SettingsFile {
                     id: rule.id, name: rule.name ?? "", isEnabled: rule.enabled ?? true, css: rule.css, js: rule.js,
                     original: originalRules.indices.contains(index) ? originalRules[index] : [:])
             },
-            theme: config.theme ?? .system)
+            theme: config.theme ?? .system, showBottomBar: config.showBottomBar ?? true)
     }
 
     /// Applies what changed between `baseline` and `draft` to this file's contents.
@@ -174,6 +175,9 @@ struct SettingsFile {
         }
         if draft.videoAutoplay != baseline.videoAutoplay {
             json["videoAutoplay"] = draft.videoAutoplay
+        }
+        if draft.showBottomBar != baseline.showBottomBar {
+            json["showBottomBar"] = draft.showBottomBar
         }
         if draft.theme != baseline.theme {
             json["theme"] = draft.theme.rawValue
