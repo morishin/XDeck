@@ -34,13 +34,14 @@ MVVM pattern with JavaScript injection for web content manipulation.
 - `XDeck/Config/AppConfig.swift` — JSON config model (`~/.config/XDeck/settings.json`)
 - `XDeck/Config/SettingsFile.swift` — Reading and writing `settings.json` (keeps keys the app doesn't know about)
 - `XDeck/View/SettingsView.swift` — Settings window (⌘,)
+- `XDeck/View/RulesSettingsView.swift` — Rules tab (custom CSS / JavaScript per column) and its code editor
 - `XDeck/View/AboutView.swift` — About tab (version, update check, links)
 - `XDeck/View/UpdateChecker.swift` — Latest release check, shared by the bottom bar (`UpdateButton.swift`) and the About tab
 - `XDeck/View/WindowCloseGuard.swift` — Confirms closing the settings window with unsaved changes
 
 ### Configuration
 
-User settings live at `~/.config/XDeck/settings.json`. Schema at `~/.config/XDeck/schema.json`. Column types: `forYou`, `following`, `notifications`, `profile`, `custom` (arbitrary URL).
+User settings live at `~/.config/XDeck/settings.json`. Schema at `~/.config/XDeck/schema.json`. Custom CSS / JavaScript rules are listed in `rules` (columns refer to them by id); their code is in `~/.config/XDeck/rules/<id>/style.css` and `script.js`. Column types: `forYou`, `following`, `notifications`, `profile`, `custom` (arbitrary URL).
 
 ## public/
 

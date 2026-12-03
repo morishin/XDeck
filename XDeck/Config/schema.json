@@ -11,6 +11,26 @@
     "videoAutoplay": {
       "type": "boolean"
     },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    },
     "columns": {
       "type": "array",
       "items": {
@@ -21,6 +41,10 @@
               "type": {
                 "type": "string",
                 "enum": ["forYou", "following", "notifications", "profile"]
+              },
+              "rules": {
+                "type": "array",
+                "items": { "type": "string" }
               }
             },
             "required": ["type"],
@@ -35,6 +59,10 @@
               },
               "url": {
                 "type": "string"
+              },
+              "rules": {
+                "type": "array",
+                "items": { "type": "string" }
               }
             },
             "required": ["type", "url"],

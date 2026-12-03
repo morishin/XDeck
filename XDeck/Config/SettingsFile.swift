@@ -6,11 +6,35 @@ struct SettingsDraft: Equatable {
         let id = UUID()
         var type: AppConfig.Column.ColumnType
         var url: String
+        var ruleIDs: Set<String> = []
         /// The JSON object this column was read from, kept so that keys unknown to the app survive saving.
         var original: [String: Any] = [:]
 
         static func == (lhs: Column, rhs: Column) -> Bool {
-            lhs.id == rhs.id && lhs.type == rhs.type && lhs.url == rhs.url
+            lhs.id == rhs.id && lhs.type == rhs.type && lhs.url == rhs.url && lhs.ruleIDs == rhs.ruleIDs
+        }
+    }
+
+    struct Rule: Identifiable, Equatable {
+        /// Also the name of the rule's directory.
+        var id: String
+        var name: String
+        var isEnabled: Bool
+        var css: String
+        var js: String
+        var original: [String: Any] = [:]
+
+        static func new() -> Rule {
+            Rule(id: String(UUID().uuidString.prefix(8)).lowercased(), name: "New Rule", isEnabled: true, css: "", js: "")
+        }
+
+        /// Whether the part stored in settings.json is the same.
+        func hasSameMetadata(as other: Rule) -> Bool {
+            id == other.id && name == other.name && isEnabled == other.isEnabled
+        }
+
+        static func == (lhs: Rule, rhs: Rule) -> Bool {
+            lhs.hasSameMetadata(as: rhs) && lhs.css == rhs.css && lhs.js == rhs.js
         }
     }
 
@@ -20,6 +44,14 @@ struct SettingsDraft: Equatable {
     var columnWidth: String
     var videoAutoplay: Bool
     var columns: [Column]
+    var rules: [Rule] = []
+
+    mutating func removeRule(id: Rule.ID) {
+        rules.removeAll { $0.id == id }
+        for index in columns.indices {
+            columns[index].ruleIDs.remove(id)
+        }
+    }
 
     var fixedColumnWidth: Int? {
         isColumnWidthFixed ? Int(columnWidth.trimmingCharacters(in: .whitespaces)) : nil
@@ -52,7 +84,9 @@ struct SettingsFile {
         if url == AppConfig.configFileUrl {
             try AppConfig.createConfigFileIfNotExist()
         }
-        return try SettingsFile(data: Data(contentsOf: url))
+        var file = try SettingsFile(data: Data(contentsOf: url))
+        try file.loadRuleSources(from: AppConfig.rulesDirectoryUrl(forConfigFile: url))
+        return file
     }
 
     init(data: Data) throws {
@@ -70,19 +104,63 @@ struct SettingsFile {
         } catch let error as DecodingError {
             throw AppConfigError(message: Self.describe(error))
         }
+        try Self.validate(config.rules ?? [])
         self.data = data
+    }
+
+    // Ids become directory names, so anything that could point outside the rules directory is rejected.
+    private static func validate(_ rules: [AppConfig.Rule]) throws {
+        var seen: Set<String> = []
+        for rule in rules {
+            guard rule.id.range(of: "^[A-Za-z0-9_-]+$", options: .regularExpression) != nil else {
+                throw AppConfigError(
+                    message: "settings.json has an invalid rule id \"\(rule.id)\". Use letters, numbers, - and _.")
+            }
+            // The file system is usually case-insensitive.
+            guard seen.insert(rule.id.lowercased()).inserted else {
+                throw AppConfigError(message: "settings.json has two rules with the id \"\(rule.id)\".")
+            }
+        }
+    }
+
+    private mutating func loadRuleSources(from directory: URL) throws {
+        guard var rules = config.rules else { return }
+        for index in rules.indices {
+            let ruleDirectory = directory.appending(path: rules[index].id, directoryHint: .isDirectory)
+            rules[index].css = try Self.readSource(ruleDirectory.appending(path: AppConfig.Rule.styleFileName))
+            rules[index].js = try Self.readSource(ruleDirectory.appending(path: AppConfig.Rule.scriptFileName))
+        }
+        config.rules = rules
+    }
+
+    // A missing file is an empty one. Anything else that can't be read is an error, so that saving
+    // doesn't overwrite it.
+    private static func readSource(_ url: URL) throws -> String {
+        guard FileManager.default.fileExists(atPath: url.path()) else { return "" }
+        do {
+            return try String(contentsOf: url, encoding: .utf8)
+        } catch {
+            let name = "rules/\(url.deletingLastPathComponent().lastPathComponent)/\(url.lastPathComponent)"
+            throw AppConfigError(message: "\(name) couldn't be read as UTF-8 text.")
+        }
     }
 
     var draft: SettingsDraft {
         let originals = json["columns"] as? [[String: Any]] ?? []
+        let originalRules = json["rules"] as? [[String: Any]] ?? []
         return SettingsDraft(
             isColumnWidthFixed: config.columnWidth != nil,
             columnWidth: String(config.columnWidth ?? SettingsDraft.initialColumnWidth),
             videoAutoplay: config.videoAutoplay ?? true,
             columns: config.columns.enumerated().map { index, column in
                 SettingsDraft.Column(
-                    type: column.type, url: column.url ?? "",
+                    type: column.type, url: column.url ?? "", ruleIDs: Set(column.rules ?? []),
                     original: originals.indices.contains(index) ? originals[index] : [:])
+            },
+            rules: (config.rules ?? []).enumerated().map { index, rule in
+                SettingsDraft.Rule(
+                    id: rule.id, name: rule.name ?? "", isEnabled: rule.enabled ?? true, css: rule.css, js: rule.js,
+                    original: originalRules.indices.contains(index) ? originalRules[index] : [:])
             })
     }
 
@@ -95,6 +173,16 @@ struct SettingsFile {
         if draft.videoAutoplay != baseline.videoAutoplay {
             json["videoAutoplay"] = draft.videoAutoplay
         }
+        let rulesChanged = !draft.rules.elementsEqual(baseline.rules) { $0.hasSameMetadata(as: $1) }
+        if rulesChanged {
+            json["rules"] = draft.rules.isEmpty ? nil : draft.rules.map { rule -> [String: Any] in
+                var object = rule.original
+                object["id"] = rule.id
+                object["name"] = rule.name
+                object["enabled"] = rule.isEnabled
+                return object
+            }
+        }
         if draft.columns != baseline.columns {
             json["columns"] = draft.columns.map { column -> [String: Any] in
                 var object = column.original
@@ -104,6 +192,8 @@ struct SettingsFile {
                 } else if column.original["type"] as? String == AppConfig.Column.ColumnType.custom.rawValue {
                     object["url"] = nil
                 }
+                let ruleIDs = draft.rules.map(\.id).filter(column.ruleIDs.contains)
+                object["rules"] = ruleIDs.isEmpty ? nil : ruleIDs
                 return object
             }
         }
@@ -113,17 +203,59 @@ struct SettingsFile {
         return data
     }
 
+    /// Writes what changed between `baseline` and `draft`: the rule files, then settings.json. Files
+    /// without changes are left alone, and so is their formatting. The directories of removed rules
+    /// are handed to `discard`.
+    func save(
+        _ draft: SettingsDraft, changedFrom baseline: SettingsDraft, to url: URL = AppConfig.configFileUrl,
+        discard: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    ) throws {
+        let rulesDirectory = AppConfig.rulesDirectoryUrl(forConfigFile: url)
+        for rule in draft.rules {
+            let previous = baseline.rules.first { $0.id == rule.id }
+            let directory = rulesDirectory.appending(path: rule.id, directoryHint: .isDirectory)
+            let sources = [
+                (AppConfig.Rule.styleFileName, rule.css, previous?.css),
+                (AppConfig.Rule.scriptFileName, rule.js, previous?.js),
+            ]
+            for (name, source, previousSource) in sources where source != previousSource {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try Self.write(Data(source.utf8), to: directory.appending(path: name))
+            }
+        }
+        let newData = try data(applying: draft, changedFrom: baseline)
+        if try newData != data(applying: baseline, changedFrom: baseline) {
+            try Self.write(newData, to: url)
+        }
+        for rule in baseline.rules where !draft.rules.contains(where: { $0.id == rule.id }) {
+            let directory = rulesDirectory.appending(path: rule.id, directoryHint: .isDirectory)
+            if FileManager.default.fileExists(atPath: directory.path()) {
+                // The rule is already gone from settings.json, so a directory left behind is harmless.
+                try? discard(directory)
+            }
+        }
+    }
+
     static func write(_ data: Data, to url: URL = AppConfig.configFileUrl) throws {
         // Resolve symlinks so that an atomic write doesn't replace a link with a regular file.
         try data.write(to: url.resolvingSymlinksInPath(), options: .atomic)
     }
 
-    /// Replaces settings.json with the default settings, keeping the previous file as settings.json.bak.
+    /// Replaces settings.json with the default settings, keeping the previous file as settings.json.bak
+    /// and the previous rules as rules.bak.
     static func resetToDefaults(at url: URL = AppConfig.configFileUrl, defaultData: Data) throws {
         if FileManager.default.fileExists(atPath: url.path()) {
             try Data(contentsOf: url).write(to: url.appendingPathExtension("bak"), options: .atomic)
         }
         try write(defaultData, to: url)
+        let rulesDirectory = AppConfig.rulesDirectoryUrl(forConfigFile: url)
+        if FileManager.default.fileExists(atPath: rulesDirectory.path()) {
+            let backup = url.deletingLastPathComponent().appending(path: "rules.bak", directoryHint: .isDirectory)
+            if FileManager.default.fileExists(atPath: backup.path()) {
+                try FileManager.default.removeItem(at: backup)
+            }
+            try FileManager.default.moveItem(at: rulesDirectory, to: backup)
+        }
     }
 
     private static func describe(_ error: DecodingError) -> String {

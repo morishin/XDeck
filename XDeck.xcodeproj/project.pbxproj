@@ -27,6 +27,7 @@
 		5B90B8D52A8E7A2F00185EAA /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B90B8D42A8E7A2F00185EAA /* LoginView.swift */; };
 		5BC7F4812C17EA42002A37C2 /* UpdateButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BC7F4802C17EA42002A37C2 /* UpdateButton.swift */; };
 		5B60A0042C3000000031658B /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0032C3000000031658B /* SettingsView.swift */; };
+		5B60A00C2C3000000031658B /* RulesSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A00B2C3000000031658B /* RulesSettingsView.swift */; };
 		5B60A0062C3000000031658B /* WindowCloseGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0052C3000000031658B /* WindowCloseGuard.swift */; };
 		5B60A0082C3000000031658B /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0072C3000000031658B /* AboutView.swift */; };
 		5B60A00A2C3000000031658B /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0092C3000000031658B /* UpdateChecker.swift */; };
@@ -56,6 +57,7 @@
 		5B90B8D42A8E7A2F00185EAA /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		5BC7F4802C17EA42002A37C2 /* UpdateButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateButton.swift; sourceTree = "<group>"; };
 		5B60A0032C3000000031658B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		5B60A00B2C3000000031658B /* RulesSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesSettingsView.swift; sourceTree = "<group>"; };
 		5B60A0052C3000000031658B /* WindowCloseGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowCloseGuard.swift; sourceTree = "<group>"; };
 		5B60A0072C3000000031658B /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		5B60A0092C3000000031658B /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
@@ -80,6 +82,7 @@
 				5B90B8C42A8E6D7300185EAA /* ContentView.swift */,
 				5BC7F4802C17EA42002A37C2 /* UpdateButton.swift */,
 				5B60A0032C3000000031658B /* SettingsView.swift */,
+				5B60A00B2C3000000031658B /* RulesSettingsView.swift */,
 				5B60A0052C3000000031658B /* WindowCloseGuard.swift */,
 				5B60A0072C3000000031658B /* AboutView.swift */,
 				5B60A0092C3000000031658B /* UpdateChecker.swift */,
@@ -245,6 +248,7 @@
 				5B4A3FE22C17646F00043FC1 /* GitHubSponsorIcon.swift in Sources */,
 				5BC7F4812C17EA42002A37C2 /* UpdateButton.swift in Sources */,
 				5B60A0042C3000000031658B /* SettingsView.swift in Sources */,
+				5B60A00C2C3000000031658B /* RulesSettingsView.swift in Sources */,
 				5B60A0062C3000000031658B /* WindowCloseGuard.swift in Sources */,
 				5B60A0082C3000000031658B /* AboutView.swift in Sources */,
 				5B60A00A2C3000000031658B /* UpdateChecker.swift in Sources */,

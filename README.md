@@ -51,4 +51,13 @@ Example
 
 You can edit these settings in XDeck (⌘,) or by editing `settings.json` directly. Changes apply after restarting XDeck.
 
+### Custom CSS and JavaScript
+
+In the Rules tab of the settings, add a rule with CSS and/or JavaScript and check the columns it applies to. CSS stays applied; JavaScript runs once each time a column loads.
+
+> [!WARNING]
+> JavaScript runs inside your logged-in X page. Don't paste code you don't understand — it can take over your account.
+
+The code is stored as files next to `settings.json`, so you can also edit it in your own editor: `rules/<rule id>/style.css` and `script.js`.
+
 Optional: `"videoAutoplay": false` stops videos from playing automatically (restart XDeck to apply). When the key is missing, they autoplay as before.

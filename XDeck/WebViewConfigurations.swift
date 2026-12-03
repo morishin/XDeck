@@ -40,7 +40,7 @@ struct WebViewConfigurations {
     static let handlerName = "handler";
     private static let videoAutoplay = (try? AppConfig.launch.get())?.videoAutoplay ?? true
 
-    static func makeConfiguration(onLoadScripts: [OnLoadScript]) -> WKWebViewConfiguration {
+    static func makeConfiguration(onLoadScripts: [OnLoadScript], rules: [AppConfig.Rule] = []) -> WKWebViewConfiguration {
         let script = [
             onLoadScripts.filter({ !$0.runAfterLoad }).map(\.scriptContent).joined(separator: "\n"),
             wrapOnLoad(contents: onLoadScripts.filter({ $0.runAfterLoad }).map(\.scriptContent)),
@@ -55,7 +55,38 @@ struct WebViewConfigurations {
             source: script,
             injectionTime: .atDocumentStart, forMainFrameOnly: true)
         userContentController.addUserScript(userScript)
+        rules.flatMap(userScripts(for:)).forEach(userContentController.addUserScript)
         return configuration
+    }
+
+    // Each rule gets its own user scripts, so that an error in one doesn't stop the others.
+    private static func userScripts(for rule: AppConfig.Rule) -> [WKUserScript] {
+        var scripts: [WKUserScript] = []
+        if !rule.css.isEmpty, let css = javaScriptString(rule.css) {
+            // Added right away to avoid a flash of the unstyled page, then moved after the page's own
+            // style sheets so that it wins over rules of the same specificity.
+            let source = """
+                (() => {
+                  const style = document.createElement('style');
+                  style.dataset.xdeckRule = '\(rule.id)';
+                  style.textContent = \(css);
+                  const append = () => document.documentElement.appendChild(style);
+                  append();
+                  document.addEventListener('DOMContentLoaded', append);
+                })();
+                """
+            scripts.append(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        if !rule.js.isEmpty {
+            // Wrapped in a function so that rules declaring the same names don't collide.
+            let source = "(() => {\n\(rule.js)\n})();"
+            scripts.append(WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
+        return scripts
+    }
+
+    private static func javaScriptString(_ string: String) -> String? {
+        (try? JSONEncoder().encode(string)).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     private static let global: String = """

@@ -111,6 +111,7 @@ struct ContentView: View {
     {
         let width = isLeftMostXColumn ? columnWidth + Self.sideHeaderWidth : columnWidth
 
+        let rules = appConfig.rules(for: column)
         let baseConfiguration: [WebViewConfigurations.OnLoadScript] = {
             var scripts: [WebViewConfigurations.OnLoadScript] = [.global, .detectMediaOverlay(columnIndex: columnIndex)]
             if isLeftMostXColumn {
@@ -131,7 +132,7 @@ struct ContentView: View {
                 refreshSwitch: refreshSwitch,
                 hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickForYouTab])
+                    onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules)
             ).frame(width: width)
         case .following:
             WebView(
@@ -142,7 +143,7 @@ struct ContentView: View {
                 refreshSwitch: refreshSwitch,
                 hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickFollowingTab])
+                    onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules)
             ).frame(width: width)
         case .notifications:
             WebView(
@@ -154,7 +155,7 @@ struct ContentView: View {
                 refreshSwitch: refreshSwitch,
                 hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration)
+                    onLoadScripts: baseConfiguration, rules: rules)
             ).frame(width: width)
         case .profile:
             if let url = Binding(profileUrl) {
@@ -166,7 +167,7 @@ struct ContentView: View {
                     refreshSwitch: refreshSwitch,
                     hideAds: hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration)
+                        onLoadScripts: baseConfiguration, rules: rules)
                 ).frame(width: width)
             }
         case .custom:
@@ -179,7 +180,7 @@ struct ContentView: View {
                     refreshSwitch: refreshSwitch,
                     hideAds: hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration)
+                        onLoadScripts: baseConfiguration, rules: rules)
                 ).frame(width: width)
             }
         }

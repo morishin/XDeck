@@ -66,11 +66,12 @@ final class SettingsModel: ObservableObject {
             // Leave the file alone (and its formatting) if nothing in it changed.
             if draft != baseline {
                 let current = try SettingsFile.load()
-                if current.data != file.data && !overwritingOutsideChanges {
+                // The configs differ if only a rule's CSS or JavaScript file was edited.
+                if (current.data != file.data || current.config != file.config) && !overwritingOutsideChanges {
                     isShowingConflict = true
                     return false
                 }
-                try SettingsFile.write(current.data(applying: draft, changedFrom: baseline))
+                try current.save(draft, changedFrom: baseline)
             }
             UserDefaults.standard.set(hideAds, forKey: Self.hideAdsKey)
             reload()
@@ -116,7 +117,7 @@ final class SettingsModel: ObservableObject {
 
 struct SettingsView: View {
     private enum SettingsTab {
-        case general, columns, about
+        case general, columns, rules, about
     }
 
     @ObservedObject var model: SettingsModel
@@ -140,6 +141,9 @@ struct SettingsView: View {
                     ColumnsSettingsView(model: model)
                         .tabItem { Label("Columns", systemImage: "rectangle.split.3x1") }
                         .tag(SettingsTab.columns)
+                    RulesSettingsView(model: model)
+                        .tabItem { Label("Rules", systemImage: "curlybraces") }
+                        .tag(SettingsTab.rules)
                     AboutView()
                         .tabItem { Label("About", systemImage: "info.circle") }
                         .tag(SettingsTab.about)
@@ -151,7 +155,8 @@ struct SettingsView: View {
                 }
             }
         }
-        .frame(width: 500, height: 480)
+        // The code editor needs more room than the other tabs.
+        .frame(width: tab == .rules ? 720 : 500, height: tab == .rules ? 620 : 480)
         .onAppear { model.reloadIfClean() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.reloadIfClean()
@@ -200,7 +205,8 @@ struct SettingsView: View {
                     model.reload()
                     NSApp.keyWindow?.performClose(nil)
                 }
-                .keyboardShortcut(.cancelAction)
+                // Not bound to Esc while editing code, where it would discard everything typed.
+                .keyboardShortcut(tab == .rules ? nil : .cancelAction)
                 // Not the default button: Return in a text field shouldn't restart the app.
                 Button("Save & Restart") { model.saveAndRestart() }
                     .keyboardShortcut("s")
@@ -235,7 +241,7 @@ private struct GeneralSettingsView: View {
                 Toggle("Autoplay videos", isOn: $model.draft.videoAutoplay)
             }
             Section {
-                LabeledContent("Reset all columns and options") {
+                LabeledContent("Reset all settings") {
                     ResetToDefaultsButton(model: model)
                 }
             }
@@ -361,7 +367,7 @@ private struct ResetToDefaultsButton: View {
                 Button("Reset", role: .destructive) { model.resetToDefaults() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("All columns and options return to their defaults. The current settings.json is saved as settings.json.bak, replacing any earlier backup.")
+                Text("All columns, rules and options return to their defaults. The current settings.json and rules are saved as settings.json.bak and rules.bak, replacing any earlier backup.")
             }
     }
 }
@@ -416,7 +422,7 @@ struct OpenSettingsButton<Label: View>: View {
     }
 }
 
-private extension AppConfig.Column.ColumnType {
+extension AppConfig.Column.ColumnType {
     var title: String {
         switch self {
         case .forYou: return "For You"
