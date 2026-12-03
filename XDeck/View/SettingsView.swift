@@ -224,7 +224,7 @@ private struct GeneralSettingsView: View {
         Form {
             Section {
                 Picker("Theme", selection: $model.draft.theme) {
-                    Text("Follow System").tag(AppConfig.Theme.system)
+                    Text("System").tag(AppConfig.Theme.system)
                     Text("Light").tag(AppConfig.Theme.light)
                     Text("Dark").tag(AppConfig.Theme.dark)
                 }
