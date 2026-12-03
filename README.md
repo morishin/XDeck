@@ -1,6 +1,6 @@
 # XDeck
 
-[![license](https://img.shields.io/npm/l/svelte.svg)](LICENSE)
+[![license](https://img.shields.io/github/license/morishin/XDeck)](LICENSE)
 
 <img width="120" height="120" alt="XDeck-iOS-Default-1024x1024@1x" src="https://github.com/user-attachments/assets/b0076952-c7b4-4024-a337-8df37c05f88c" />
 
@@ -18,16 +18,39 @@ Download from [Releases](https://github.com/morishin/XDeck/releases/latest), or 
 brew install --cask xdeck
 ```
 
-## Configuration
+## Settings
 
-`⌘,` and edit `settings.json`.
+Press `⌘,` to open the settings window.
 
-Example
+| Tab | What you can change |
+|---|---|
+| General | Theme (System / Light / Dark), bottom bar, column width, Hide ads, Autoplay videos, Reset to Defaults |
+| Columns | Add, remove, edit and drag to reorder columns |
+| Rules | Your own CSS and JavaScript for the columns you choose |
+| About | Version and update check |
+
+Changes apply with **Save & Restart**.
+
+When the columns are wider than the window, scroll horizontally over any column to move between them.
+
+### Custom CSS and JavaScript
+
+In the Rules tab, add a rule with CSS and/or JavaScript and check the columns it applies to. CSS stays applied; JavaScript runs once each time a column loads.
+
+> [!WARNING]
+> JavaScript runs inside your logged-in X page. Don't paste code you don't understand — it can take over your account.
+
+The code is stored as files, so you can also edit it in your own editor: `rules/<rule id>/style.css` and `script.js`.
+
+### settings.json
+
+The settings are stored in `settings.json` (except Hide ads), and you can edit it by hand too. **Open Settings Folder** in the settings window shows it. Restart XDeck to apply changes.
 
 ```json
 {
   "$schema": "./schema.json",
   "columnWidth": 450,
+  "theme": "system",
   "columns": [
     {
       "type": "following"
@@ -49,19 +72,11 @@ Example
 }
 ```
 
-You can edit these settings in XDeck (⌘,) or by editing `settings.json` directly. Changes apply after restarting XDeck.
-
-### Custom CSS and JavaScript
-
-In the Rules tab of the settings, add a rule with CSS and/or JavaScript and check the columns it applies to. CSS stays applied; JavaScript runs once each time a column loads.
-
-> [!WARNING]
-> JavaScript runs inside your logged-in X page. Don't paste code you don't understand — it can take over your account.
-
-The code is stored as files next to `settings.json`, so you can also edit it in your own editor: `rules/<rule id>/style.css` and `script.js`.
-
-Optional: `"theme"` is `"system"` (default), `"light"` or `"dark"`.
-
-Optional: `"showBottomBar": false` hides the bar under the columns. Settings stay available with `⌘,`, and updates can be checked in its About tab.
-
-Optional: `"videoAutoplay": false` stops videos from playing automatically (restart XDeck to apply). When the key is missing, they autoplay as before.
+| Key | Value |
+|---|---|
+| `columns` | List of columns. `type` is `following`, `forYou`, `notifications`, `profile` or `custom` (with `url`) |
+| `columnWidth` | Fixed column width. Without it, the columns share the window width |
+| `theme` | `"system"` (default), `"light"` or `"dark"` |
+| `showBottomBar` | `false` hides the bar under the columns. Settings stay available with `⌘,` |
+| `videoAutoplay` | `false` stops videos from playing automatically |
+| `rules` | Custom CSS / JavaScript rules, managed in the Rules tab |
