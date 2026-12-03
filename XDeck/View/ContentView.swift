@@ -50,7 +50,6 @@ struct ContentView: View {
 
     @AppStorage("pageZoom") var pageZoom: Double = 1
     @Environment(\.colorScheme) private var colorScheme
-    @AppStorage("hideAds") var hideAds: Bool = false
 
     @State var isLoading: Bool = false
     @State var isShowingAlert: Bool = false
@@ -120,18 +119,16 @@ struct ContentView: View {
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
                 refreshSwitch: refreshSwitch,
-                hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules)
+                    onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules, hideAds: appConfig.isHidingAds)
             ).frame(width: width)
         case .following:
             WebView(
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
                 refreshSwitch: refreshSwitch,
-                hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules)
+                    onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules, hideAds: appConfig.isHidingAds)
             ).frame(width: width)
         case .notifications:
             WebView(
@@ -139,9 +136,8 @@ struct ContentView: View {
                 alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
                 refreshSwitch: refreshSwitch,
-                hideAds: hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration, rules: rules)
+                    onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
             ).frame(width: width)
         case .profile:
             if let url = Binding(profileUrl) {
@@ -149,9 +145,8 @@ struct ContentView: View {
                     isLoading: $isLoading, url: url, alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
                     refreshSwitch: refreshSwitch,
-                    hideAds: hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration, rules: rules)
+                        onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
                 ).frame(width: width)
             }
         case .custom:
@@ -160,9 +155,8 @@ struct ContentView: View {
                     isLoading: $isLoading, url: .constant(url), alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
                     refreshSwitch: refreshSwitch,
-                    hideAds: hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration, rules: rules)
+                        onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
                 ).frame(width: width)
             }
         }

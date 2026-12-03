@@ -11,6 +11,9 @@
     "videoAutoplay": {
       "type": "boolean"
     },
+    "hideAds": {
+      "type": "boolean"
+    },
     "showBottomBar": {
       "type": "boolean"
     },

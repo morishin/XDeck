@@ -47,6 +47,7 @@ struct SettingsDraft: Equatable {
     var rules: [Rule] = []
     var theme = AppConfig.Theme.system
     var showBottomBar = true
+    var hideAds = false
 
     mutating func removeRule(id: Rule.ID) {
         rules.removeAll { $0.id == id }
@@ -164,7 +165,8 @@ struct SettingsFile {
                     id: rule.id, name: rule.name ?? "", isEnabled: rule.enabled ?? true, css: rule.css, js: rule.js,
                     original: originalRules.indices.contains(index) ? originalRules[index] : [:])
             },
-            theme: config.theme ?? .system, showBottomBar: config.showBottomBar ?? true)
+            theme: config.theme ?? .system, showBottomBar: config.showBottomBar ?? true,
+            hideAds: config.isHidingAds)
     }
 
     /// Applies what changed between `baseline` and `draft` to this file's contents.
@@ -178,6 +180,12 @@ struct SettingsFile {
         }
         if draft.showBottomBar != baseline.showBottomBar {
             json["showBottomBar"] = draft.showBottomBar
+        }
+        // Also written along with other changes while only an earlier version's value exists.
+        let hasLegacyHideAds = config.hideAds == nil
+            && UserDefaults.standard.object(forKey: AppConfig.legacyHideAdsKey) != nil
+        if draft.hideAds != baseline.hideAds || hasLegacyHideAds {
+            json["hideAds"] = draft.hideAds
         }
         if draft.theme != baseline.theme {
             json["theme"] = draft.theme.rawValue

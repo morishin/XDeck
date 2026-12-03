@@ -41,7 +41,9 @@ struct WebViewConfigurations {
     static let horizontalScrollHandlerName = "horizontalScroll"
     private static let videoAutoplay = (try? AppConfig.launch.get())?.videoAutoplay ?? true
 
-    static func makeConfiguration(onLoadScripts: [OnLoadScript], rules: [AppConfig.Rule] = []) -> WKWebViewConfiguration {
+    static func makeConfiguration(
+        onLoadScripts: [OnLoadScript], rules: [AppConfig.Rule] = [], hideAds isHidingAds: Bool = false
+    ) -> WKWebViewConfiguration {
         let script = [
             onLoadScripts.filter({ !$0.runAfterLoad }).map(\.scriptContent).joined(separator: "\n"),
             wrapOnLoad(contents: onLoadScripts.filter({ $0.runAfterLoad }).map(\.scriptContent)),
@@ -58,6 +60,10 @@ struct WebViewConfigurations {
         userContentController.addUserScript(userScript)
         userContentController.addUserScript(
             WKUserScript(source: reportHorizontalScroll, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if isHidingAds {
+            userContentController.addUserScript(
+                WKUserScript(source: wrapOnLoad(contents: [hideAds]), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         rules.flatMap(userScripts(for:)).forEach(userContentController.addUserScript)
         return configuration
     }
@@ -379,19 +385,12 @@ struct WebViewConfigurations {
         """
     }
 
-    // Like hideAdsUserScript, added and replaced by WebView as the theme changes.
+    // Added and replaced by WebView as the theme changes.
     static func themeUserScript(isDark: Bool) -> WKUserScript {
         WKUserScript(source: themeScript(isDark: isDark), injectionTime: .atDocumentStart, forMainFrameOnly: true)
     }
 
-    // Injected into every page load while Hide Ads is on. It's a separate user script from the ones
-    // built by makeConfiguration so that WebView can add or remove it when the toggle changes;
-    // otherwise a reload would keep running whatever was injected when the web view was created.
-    static var hideAdsUserScript: WKUserScript {
-        WKUserScript(source: wrapOnLoad(contents: [hideAds]), injectionTime: .atDocumentStart, forMainFrameOnly: true)
-    }
-
-    static let hideAds: String = """
+    private static let hideAds: String = """
         \(findAdCells)
 
         function hideAds() {
@@ -425,17 +424,6 @@ struct WebViewConfigurations {
 
         hideAds();
         """
-
-    static let showAds: String = """
-        (() => {
-          if (window.hideAdsMutationObserver) {
-            window.hideAdsMutationObserver.disconnect();
-            window.hideAdsMutationObserver = null;
-          }
-
-          document.querySelectorAll('[data-xdeck-ad]').forEach((element) => element.removeAttribute('data-xdeck-ad'));
-        })();
-    """
 
     private static func detectMediaOverlay(columnIndex: Int) -> String {
         return """

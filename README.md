@@ -44,7 +44,7 @@ The code is stored as files, so you can also edit it in your own editor: `rules/
 
 ### settings.json
 
-The settings are stored in `settings.json` (except Hide ads), and you can edit it by hand too. **Open Settings Folder** in the settings window shows it. Restart XDeck to apply changes.
+The settings are stored in `settings.json`, and you can edit it by hand too. **Open Settings Folder** in the settings window shows it. Restart XDeck to apply changes.
 
 ```json
 {
@@ -78,5 +78,6 @@ The settings are stored in `settings.json` (except Hide ads), and you can edit i
 | `columnWidth` | Fixed column width. Without it, the columns share the window width |
 | `theme` | `"system"` (default), `"light"` or `"dark"` |
 | `showBottomBar` | `false` hides the bar under the columns. Settings stay available with `⌘,` |
+| `hideAds` | `true` hides ads |
 | `videoAutoplay` | `false` stops videos from playing automatically |
 | `rules` | Custom CSS / JavaScript rules, managed in the Rules tab |
