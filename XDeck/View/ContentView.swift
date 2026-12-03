@@ -302,13 +302,13 @@ struct ContentView: View {
                                     .fixedSize(horizontal: true, vertical: false)
                                     .foregroundColor(Self.textColor(for: backgroundColor))
                                     .padding()
+                                    .frame(minWidth: geometry.size.width, alignment: .leading)
                                     .overlay(
                                         Rectangle()
                                             .frame(height: 1, alignment: .top)
                                             .foregroundColor(Self.borderColor(for: backgroundColor)),
                                         alignment: .top
                                     )
-                                    .frame(minWidth: geometry.size.width, alignment: .leading)
                                 }
                             }
                         } else {
