@@ -9,10 +9,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // nil follows the system. The web views take their theme from this too.
         NSApp.appearance = (try? AppConfig.launch.get())?.theme?.appearance
+        preferOverlayScrollBars()
 
         let defaults = UserDefaults.standard
         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("NSWindow Frame ") {
             defaults.removeObject(forKey: key)
+        }
+    }
+
+    // Shows scroll bars only while scrolling, even with a mouse connected, unless the user chose to
+    // always show them. AppleShowScrollBars is the key behind that system setting, and a value in
+    // the app's own defaults overrides it for XDeck, web views included.
+    private func preferOverlayScrollBars() {
+        let key = "AppleShowScrollBars"
+        let defaults = UserDefaults.standard
+        let systemValue = defaults.persistentDomain(forName: UserDefaults.globalDomain)?[key] as? String
+        if systemValue == "Always" {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set("WhenScrolling", forKey: key)
         }
     }
 
