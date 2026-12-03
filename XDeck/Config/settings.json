@@ -1,6 +1,10 @@
 {
   "$schema": "./schema.json",
   "columnWidth": 380,
+  "theme": "system",
+  "showBottomBar": true,
+  "hideAds": false,
+  "videoAutoplay": true,
   "columns": [
     {
       "type": "forYou"

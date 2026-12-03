@@ -14,6 +14,7 @@ struct AppConfig: Decodable, Equatable {
     var videoAutoplay: Bool?
     var theme: Theme?
     var showBottomBar: Bool?
+    var hideAds: Bool?
     var columns: [Column]
     var rules: [Rule]?
 
@@ -36,6 +37,14 @@ struct AppConfig: Decodable, Equatable {
         private enum CodingKeys: String, CodingKey {
             case id, name, enabled
         }
+    }
+
+    /// Where Hide ads was stored before it moved to settings.json.
+    static let legacyHideAdsKey = "hideAds"
+
+    /// Until settings.json has the key, the value stored by earlier versions is used.
+    var isHidingAds: Bool {
+        hideAds ?? UserDefaults.standard.bool(forKey: Self.legacyHideAdsKey)
     }
 
     /// The enabled rules applied to a column, in the order they're listed.

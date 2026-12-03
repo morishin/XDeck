@@ -4,15 +4,11 @@ import AppKit
 @MainActor
 final class SettingsModel: ObservableObject {
     @Published var draft = SettingsDraft(isColumnWidthFixed: false, columnWidth: "", videoAutoplay: true, columns: [])
-    // Stored in UserDefaults rather than settings.json, but saved along with it.
-    @Published var hideAds = false
-    private var savedHideAds = false
     @Published var errorMessage: String?
     @Published var isShowingConflict = false
     @Published private(set) var file: SettingsFile?
     @Published private(set) var loadError: String?
     private var baseline: SettingsDraft?
-    private static let hideAdsKey = "hideAds"
 
     init() {
         reload()
@@ -20,7 +16,7 @@ final class SettingsModel: ObservableObject {
 
     var isDirty: Bool {
         guard let baseline else { return false }
-        return draft != baseline || hideAds != savedHideAds
+        return draft != baseline
     }
 
     var needsRestart: Bool {
@@ -30,8 +26,6 @@ final class SettingsModel: ObservableObject {
 
     func reload() {
         errorMessage = nil
-        savedHideAds = UserDefaults.standard.bool(forKey: Self.hideAdsKey)
-        hideAds = savedHideAds
         do {
             let file = try SettingsFile.load()
             self.file = file
@@ -63,17 +57,13 @@ final class SettingsModel: ObservableObject {
         guard let file, let baseline, draft.validationError == nil else { return false }
         errorMessage = nil
         do {
-            // Leave the file alone (and its formatting) if nothing in it changed.
-            if draft != baseline {
-                let current = try SettingsFile.load()
-                // The configs differ if only a rule's CSS or JavaScript file was edited.
-                if (current.data != file.data || current.config != file.config) && !overwritingOutsideChanges {
-                    isShowingConflict = true
-                    return false
-                }
-                try current.save(draft, changedFrom: baseline)
+            let current = try SettingsFile.load()
+            // The configs differ if only a rule's CSS or JavaScript file was edited.
+            if (current.data != file.data || current.config != file.config) && !overwritingOutsideChanges {
+                isShowingConflict = true
+                return false
             }
-            UserDefaults.standard.set(hideAds, forKey: Self.hideAdsKey)
+            try current.save(draft, changedFrom: baseline)
             reload()
             return true
         } catch {
@@ -85,7 +75,7 @@ final class SettingsModel: ObservableObject {
     func resetToDefaults() {
         do {
             try SettingsFile.resetToDefaults(defaultData: AppConfig.defaultConfigData())
-            UserDefaults.standard.removeObject(forKey: Self.hideAdsKey)
+            UserDefaults.standard.removeObject(forKey: AppConfig.legacyHideAdsKey)
             reload()
         } catch {
             errorMessage = error.localizedDescription
@@ -235,7 +225,7 @@ private struct GeneralSettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Toggle("Hide ads", isOn: $model.hideAds)
+                Toggle("Hide ads", isOn: $model.draft.hideAds)
                 Toggle("Autoplay videos", isOn: $model.draft.videoAutoplay)
             }
             Section {
