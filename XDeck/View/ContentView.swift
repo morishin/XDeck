@@ -61,7 +61,6 @@ struct ContentView: View {
     @State var scriptExecutionRequest: String? = nil
     @State var scriptExecutionToken: Int = 0
     @State var isDarkModeUpdating: Bool = false
-    @State var isShowConfirmOpenPreference: Bool = false
 
     @State var webViewMessage: String? = nil
     @State var loginViewMessage: String? = nil
@@ -74,8 +73,6 @@ struct ContentView: View {
     @State var homeUrl: URL = URL(string: "https://x.com/home")!
     @State var notificationsUrl: URL = URL(string: "https://x.com/notifications")!
     @State var profileUrl: URL? = nil
-
-    @Environment(\.openURL) private var openURL
 
     private static let sideHeaderWidth: CGFloat = AppConfig.sideHeaderWidth
     // Covers the reload plus the theme-color stabilization debounce in findThemeColor; acts as a
@@ -252,27 +249,6 @@ struct ContentView: View {
                             .opacity(0)
                         }
 
-                        Button(",") {
-                            isShowConfirmOpenPreference = true
-                        }
-                        .keyboardShortcut(",")
-                        .opacity(0)
-                        .alert(isPresented: $isShowConfirmOpenPreference) {
-                            Alert(
-                                title: Text("Do you open settings folder?"),
-                                message: Text("Please edit settings.json and restart app."),
-                                primaryButton: .default(
-                                    Text("Open Folder"),
-                                    action: {
-                                        NSWorkspace.shared.open(AppConfig.configDirectoryUrl)
-                                        isShowConfirmOpenPreference = false
-                                    }),
-                                secondaryButton: .cancel(Text("Cancel"), action: {
-                                    isShowConfirmOpenPreference = false
-                                })
-                            )
-                        }
-
                         if profileUrl != nil {
                             VStack(alignment: .leading, spacing: 0) {
                                 // Its own ScrollView, separate from the bottom toolbar below: the toolbar's
@@ -317,24 +293,7 @@ struct ContentView: View {
 
                                 ScrollView(.horizontal) {
                                     HStack(spacing: 24) {
-                                        HStack(spacing: 8) {
-                                            Button {
-                                                openURL(URL(string: "https://github.com/morishin/XDeck")!)
-                                            } label: {
-                                                GitHubIcon()
-                                                    .foregroundColor(Self.textColor(for: backgroundColor))
-                                                    .frame(width: 20, height: 20)
-                                            }
-                                            .buttonStyle(.plain)
-                                            .onHover { inside in
-                                                if inside {
-                                                    NSCursor.pointingHand.push()
-                                                } else {
-                                                    NSCursor.pop()
-                                                }
-                                            }
-                                            UpdateButton()
-                                        }
+                                        UpdateButton()
                                         AppearanceToggle(isOn: $isDarkMode) { }
                                             .disabled(isDarkModeUpdating)
                                             .onChange(of: isDarkMode) { newValue in
@@ -349,26 +308,6 @@ struct ContentView: View {
                                                     }
                                                 }
                                             }
-                                        HideAdsToggle(isOn: $hideAds) { Text("Hide Ads") }
-                                        Button {
-                                            openURL(URL(string: "https://github.com/sponsors/morishin?frequency=one-time")!)
-                                        } label: {
-                                            Label {
-                                                Text("Buy me a coffee")
-                                                    .foregroundStyle(Color(nsColor: .textColor))
-                                            } icon: {
-                                                Image(systemName: "cup.and.saucer.fill")
-                                                    .frame(width: 16, height: 16)
-                                            }
-                                        }
-                                        .buttonStyle(.bordered)
-                                        .onHover { inside in
-                                            if inside {
-                                                NSCursor.pointingHand.push()
-                                            } else {
-                                                NSCursor.pop()
-                                            }
-                                        }
                                         Text("⌘+ Zoom In")
                                             .foregroundColor(Self.textColor(for: backgroundColor))
                                         Text("⌘- Zoom out")
@@ -381,8 +320,11 @@ struct ContentView: View {
                                             Text("⌘F Fit Window")
                                                 .foregroundColor(Self.textColor(for: backgroundColor))
                                         }
-                                        Text("⌘, Settings")
-                                            .foregroundColor(Self.textColor(for: backgroundColor))
+                                        OpenSettingsButton {
+                                            Text("⌘, Settings")
+                                                .foregroundColor(Self.textColor(for: backgroundColor))
+                                        }
+                                        .buttonStyle(.plain)
                                         Spacer()
                                     }
                                     // Without this, the trailing Spacer expands to fill whatever width the

@@ -49,4 +49,6 @@ Example
 }
 ```
 
+You can edit these settings in XDeck (⌘,) or by editing `settings.json` directly. Changes apply after restarting XDeck.
+
 Optional: `"videoAutoplay": false` stops videos from playing automatically (restart XDeck to apply). When the key is missing, they autoplay as before.

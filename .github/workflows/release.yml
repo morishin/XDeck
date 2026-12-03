@@ -4,7 +4,7 @@ name: Release
 # the artifact is attached to a draft GitHub Release, which is published by hand.
 # Tag format must stay "MAJOR.MINOR" with no "v" prefix — it's referenced as-is by the Homebrew Cask formula
 # (releases/download/#{version}/XDeck-#{version}.zip) and by the in-app update
-# check (UpdateButton.swift), which parses /tag/([0-9]+\.[0-9]+) from the tag URL.
+# check (UpdateChecker.swift), which parses /tag/([0-9]+\.[0-9]+) from the tag URL.
 on:
   push:
     tags:

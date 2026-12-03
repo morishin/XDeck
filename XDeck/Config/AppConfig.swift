@@ -1,11 +1,11 @@
 import Foundation
 
-enum AppConfigError: Error {
-    case failedToReadFile
-    case failedToCreateConfigFile
+struct AppConfigError: LocalizedError {
+    var message: String
+    var errorDescription: String? { message }
 }
 
-struct AppConfig: Decodable {
+struct AppConfig: Decodable, Equatable {
     static let sideHeaderWidth: CGFloat = 68
     static let defaultWindowWidth: CGFloat = 1280
     static let defaultWindowHeight: CGFloat = 900
@@ -14,8 +14,8 @@ struct AppConfig: Decodable {
     var videoAutoplay: Bool?
     var columns: [Column]
 
-    struct Column: Decodable {
-        enum ColumnType: String, Decodable {
+    struct Column: Decodable, Equatable {
+        enum ColumnType: String, Decodable, CaseIterable {
             case forYou
             case following
             case notifications
@@ -40,42 +40,31 @@ struct AppConfig: Decodable {
     }
 
     static let configDirectoryUrl = FileManager.default.homeDirectoryForCurrentUser.appending(components: ".config", "XDeck")
-    private static let configFileUrl = configDirectoryUrl.appending(path: "settings.json")
+    static let configFileUrl = configDirectoryUrl.appending(path: "settings.json")
     private static let configSchemaFileUrl = configDirectoryUrl.appending(path: "schema.json")
-    private static func createConfigFileIfNotExist() throws {
+
+    // The configuration the app is running with. Changes to settings.json apply after a restart.
+    static let launch: Result<AppConfig, Error> = Result { try SettingsFile.load().config }
+
+    static func defaultConfigData() throws -> Data {
+        guard let path = Bundle.main.path(forResource: "settings", ofType: "json"),
+              let data = try? Data(contentsOf: URL(filePath: path))
+        else { throw AppConfigError(message: "The default settings are missing from the app.") }
+        return data
+    }
+
+    static func createConfigFileIfNotExist() throws {
         try FileManager.default.createDirectory(at: configDirectoryUrl, withIntermediateDirectories: true)
 
         // Create settings.json if not exists
         if !FileManager.default.fileExists(atPath: configFileUrl.path()) {
-            guard let initialConfigFile = Bundle.main.path(forResource: "settings", ofType: "json"),
-                let initialConfigData = try? Data(contentsOf: URL(filePath: initialConfigFile))
-            else { throw AppConfigError.failedToReadFile }
-            let isSucceededCreatingConfigFile = FileManager.default.createFile(
-                atPath: configFileUrl.path(), contents: initialConfigData)
-            guard isSucceededCreatingConfigFile else {
-                throw AppConfigError.failedToCreateConfigFile
-            }
+            try defaultConfigData().write(to: configFileUrl)
         }
 
         // Create or Update schema.json
         guard let schemaFile = Bundle.main.path(forResource: "schema", ofType: "json"),
               let schemaData = try? Data(contentsOf: URL(filePath: schemaFile))
-        else { throw AppConfigError.failedToReadFile }
-        let isSucceededCreatingSchemaFile = FileManager.default.createFile(
-            atPath: configSchemaFileUrl.path(), contents: schemaData)
-        guard isSucceededCreatingSchemaFile else {
-            throw AppConfigError.failedToCreateConfigFile
-        }
-    }
-
-    static func loadConfig() -> AppConfig? {
-        do {
-            try createConfigFileIfNotExist()
-            guard let loadedData = FileManager.default.contents(atPath: configFileUrl.path()) else { throw AppConfigError.failedToReadFile }
-            return try JSONDecoder().decode(AppConfig.self, from: loadedData)
-        } catch {
-            print(error.localizedDescription.debugDescription)
-            return nil
-        }
+        else { throw AppConfigError(message: "schema.json is missing from the app.") }
+        try schemaData.write(to: configSchemaFileUrl)
     }
 }
