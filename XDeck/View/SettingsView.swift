@@ -66,11 +66,12 @@ final class SettingsModel: ObservableObject {
             // Leave the file alone (and its formatting) if nothing in it changed.
             if draft != baseline {
                 let current = try SettingsFile.load()
-                if current.data != file.data && !overwritingOutsideChanges {
+                // The configs differ if only a rule's CSS or JavaScript file was edited.
+                if (current.data != file.data || current.config != file.config) && !overwritingOutsideChanges {
                     isShowingConflict = true
                     return false
                 }
-                try SettingsFile.write(current.data(applying: draft, changedFrom: baseline))
+                try current.save(draft, changedFrom: baseline)
             }
             UserDefaults.standard.set(hideAds, forKey: Self.hideAdsKey)
             reload()
@@ -95,6 +96,10 @@ final class SettingsModel: ObservableObject {
         NSWorkspace.shared.open(AppConfig.configFileUrl)
     }
 
+    func openFolder() {
+        NSWorkspace.shared.open(AppConfig.configDirectoryUrl)
+    }
+
     func showInFinder() {
         NSWorkspace.shared.activateFileViewerSelecting([AppConfig.configFileUrl])
     }
@@ -116,7 +121,7 @@ final class SettingsModel: ObservableObject {
 
 struct SettingsView: View {
     private enum SettingsTab {
-        case general, columns, about
+        case general, columns, rules, about
     }
 
     @ObservedObject var model: SettingsModel
@@ -140,6 +145,9 @@ struct SettingsView: View {
                     ColumnsSettingsView(model: model)
                         .tabItem { Label("Columns", systemImage: "rectangle.split.3x1") }
                         .tag(SettingsTab.columns)
+                    RulesSettingsView(model: model)
+                        .tabItem { Label("Rules", systemImage: "curlybraces") }
+                        .tag(SettingsTab.rules)
                     AboutView()
                         .tabItem { Label("About", systemImage: "info.circle") }
                         .tag(SettingsTab.about)
@@ -151,7 +159,8 @@ struct SettingsView: View {
                 }
             }
         }
-        .frame(width: 500, height: 480)
+        // The code editor needs more room than the other tabs.
+        .frame(width: tab == .rules ? 720 : 500, height: tab == .rules ? 620 : 480)
         .onAppear { model.reloadIfClean() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.reloadIfClean()
@@ -173,34 +182,21 @@ struct SettingsView: View {
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // On its own line: it doesn't fit next to the buttons.
+            if model.needsRestart && !model.isDirty {
+                Text("Restart XDeck to apply changes.")
+                    .foregroundStyle(.secondary)
+            }
             HStack {
-                Button {
-                    model.openFile()
-                } label: {
-                    Text("settings.json")
-                        .font(.footnote)
-                        .underline()
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Open the settings file in an editor")
-                .onHover { inside in
-                    if inside {
-                        NSCursor.pointingHand.push()
-                    } else {
-                        NSCursor.pop()
-                    }
-                }
-                if model.needsRestart && !model.isDirty {
-                    Text("Restart XDeck to apply changes.")
-                        .foregroundStyle(.secondary)
-                }
+                // Holds settings.json and the rules' files.
+                Button("Open Settings Folder") { model.openFolder() }
                 Spacer()
                 Button("Cancel") {
                     model.reload()
                     NSApp.keyWindow?.performClose(nil)
                 }
-                .keyboardShortcut(.cancelAction)
+                // Not bound to Esc while editing code, where it would discard everything typed.
+                .keyboardShortcut(tab == .rules ? nil : .cancelAction)
                 // Not the default button: Return in a text field shouldn't restart the app.
                 Button("Save & Restart") { model.saveAndRestart() }
                     .keyboardShortcut("s")
@@ -216,6 +212,14 @@ private struct GeneralSettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                Picker("Theme", selection: $model.draft.theme) {
+                    Text("System").tag(AppConfig.Theme.system)
+                    Text("Light").tag(AppConfig.Theme.light)
+                    Text("Dark").tag(AppConfig.Theme.dark)
+                }
+                Toggle("Show bottom bar", isOn: $model.draft.showBottomBar)
+            }
             Section {
                 Picker("Column width", selection: $model.draft.isColumnWidthFixed) {
                     Text("Automatic").tag(false)
@@ -235,7 +239,7 @@ private struct GeneralSettingsView: View {
                 Toggle("Autoplay videos", isOn: $model.draft.videoAutoplay)
             }
             Section {
-                LabeledContent("Reset all columns and options") {
+                LabeledContent("Reset all settings") {
                     ResetToDefaultsButton(model: model)
                 }
             }
@@ -361,7 +365,7 @@ private struct ResetToDefaultsButton: View {
                 Button("Reset", role: .destructive) { model.resetToDefaults() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("All columns and options return to their defaults. The current settings.json is saved as settings.json.bak, replacing any earlier backup.")
+                Text("All columns, rules and options return to their defaults. The current settings.json and rules are saved as settings.json.bak and rules.bak, replacing any earlier backup.")
             }
     }
 }
@@ -416,7 +420,7 @@ struct OpenSettingsButton<Label: View>: View {
     }
 }
 
-private extension AppConfig.Column.ColumnType {
+extension AppConfig.Column.ColumnType {
     var title: String {
         switch self {
         case .forYou: return "For You"

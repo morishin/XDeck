@@ -30,17 +30,19 @@ MVVM pattern with JavaScript injection for web content manipulation.
 - `XDeck/XDeckApp.swift` — App entry point, loads config
 - `XDeck/View/ContentView.swift` — Multi-column layout, keyboard shortcuts, toolbar
 - `XDeck/View/WebView.swift` — `NSViewRepresentable` WKWebView wrapper with custom user agent
+- `XDeck/View/ColumnWebView.swift` — Passes horizontal scrolling on to the columns when the page can't scroll further
 - `XDeck/WebViewConfigurations.swift` — All JavaScript injection logic (ad blocking, theme detection, username extraction)
 - `XDeck/Config/AppConfig.swift` — JSON config model (`~/.config/XDeck/settings.json`)
 - `XDeck/Config/SettingsFile.swift` — Reading and writing `settings.json` (keeps keys the app doesn't know about)
 - `XDeck/View/SettingsView.swift` — Settings window (⌘,)
+- `XDeck/View/RulesSettingsView.swift` — Rules tab (custom CSS / JavaScript per column) and its code editor
 - `XDeck/View/AboutView.swift` — About tab (version, update check, links)
 - `XDeck/View/UpdateChecker.swift` — Latest release check, shared by the bottom bar (`UpdateButton.swift`) and the About tab
 - `XDeck/View/WindowCloseGuard.swift` — Confirms closing the settings window with unsaved changes
 
 ### Configuration
 
-User settings live at `~/.config/XDeck/settings.json`. Schema at `~/.config/XDeck/schema.json`. Column types: `forYou`, `following`, `notifications`, `profile`, `custom` (arbitrary URL).
+User settings live at `~/.config/XDeck/settings.json`. Schema at `~/.config/XDeck/schema.json`. Custom CSS / JavaScript rules are listed in `rules` (columns refer to them by id); their code is in `~/.config/XDeck/rules/<id>/style.css` and `script.js`. Column types: `forYou`, `following`, `notifications`, `profile`, `custom` (arbitrary URL).
 
 ## public/
 
@@ -58,4 +60,4 @@ Releases are built by `.github/workflows/release.yml`, triggered by pushing a ta
 - **Required repo secrets**: `BUILD_CERTIFICATE_BASE64`, `P12_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_ID`, `APPLE_APP_PASSWORD`, `APPLE_TEAM_ID` (same Apple Developer account/cert as the `Voxt` project).
 - **Homebrew Cask**: no manual bump needed. The cask has no `livecheck` block, so Homebrew falls back to its default `Git` strategy (lists tags via `git ls-remote`), which correctly picks up these version tags. Because the tag is public while the release is still a draft, a BrewTestBot run in between can't download `XDeck-X.Y.zip` and skips the bump; it succeeds on a later run once the release is published. BrewTestBot periodically opens a PR to `Homebrew/homebrew-cask` bumping `version`/`sha256` — just review and merge it (or run `brew bump-cask-pr --version=X.Y xdeck` to trigger it immediately).
 
-To release: bump `MARKETING_VERSION` in `project.pbxproj` if desired (the CI build overrides it from the tag anyway), then `git tag X.Y && git push origin X.Y`. After the workflow finishes, check the draft release and publish it (`gh release edit X.Y --draft=false`).
+To release: first set `MARKETING_VERSION` in `project.pbxproj` to the new version and merge that into `main`, then `git tag X.Y && git push origin X.Y`. The CI build takes the version from the tag, but development builds show `MARKETING_VERSION`, and a stale one makes them offer an update. After the workflow finishes, check the draft release and publish it (`gh release edit X.Y --draft=false`).

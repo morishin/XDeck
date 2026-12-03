@@ -12,7 +12,37 @@ struct AppConfig: Decodable, Equatable {
 
     var columnWidth: Int?
     var videoAutoplay: Bool?
+    var theme: Theme?
+    var showBottomBar: Bool?
     var columns: [Column]
+    var rules: [Rule]?
+
+    enum Theme: String, Decodable, CaseIterable {
+        case system, light, dark
+    }
+
+    /// Custom CSS and JavaScript. The columns list the ids of the rules applied to them.
+    struct Rule: Decodable, Equatable {
+        var id: String
+        var name: String?
+        var enabled: Bool?
+        // Read from the files in the rule's directory, not from settings.json.
+        var css = ""
+        var js = ""
+
+        static let styleFileName = "style.css"
+        static let scriptFileName = "script.js"
+
+        private enum CodingKeys: String, CodingKey {
+            case id, name, enabled
+        }
+    }
+
+    /// The enabled rules applied to a column, in the order they're listed.
+    func rules(for column: Column) -> [Rule] {
+        let ids = Set(column.rules ?? [])
+        return (rules ?? []).filter { ($0.enabled ?? true) && ids.contains($0.id) }
+    }
 
     struct Column: Decodable, Equatable {
         enum ColumnType: String, Decodable, CaseIterable {
@@ -25,6 +55,7 @@ struct AppConfig: Decodable, Equatable {
 
         var type: ColumnType
         var url: String?
+        var rules: [String]?
 
         var isXColumn: Bool {
             switch type {
@@ -41,6 +72,9 @@ struct AppConfig: Decodable, Equatable {
 
     static let configDirectoryUrl = FileManager.default.homeDirectoryForCurrentUser.appending(components: ".config", "XDeck")
     static let configFileUrl = configDirectoryUrl.appending(path: "settings.json")
+    static func rulesDirectoryUrl(forConfigFile url: URL = configFileUrl) -> URL {
+        url.deletingLastPathComponent().appending(path: "rules", directoryHint: .isDirectory)
+    }
     private static let configSchemaFileUrl = configDirectoryUrl.appending(path: "schema.json")
 
     // The configuration the app is running with. Changes to settings.json apply after a restart.

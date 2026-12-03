@@ -3,7 +3,6 @@ import SwiftUI
 struct LoginView: View {
     @State var isLoading: Bool = false
     @State var url: URL = URL(string: "https://x.com/login")!
-    @State var scriptExecutionRequest: String? = nil
     @Binding var isShowingAlert: Bool
     @Binding var alertMessage: String?
     @Binding var loginViewMessage: String?
@@ -13,7 +12,6 @@ struct LoginView: View {
             WebView(
                 isLoading: $isLoading, url: $url, alertMessage: $alertMessage,
                 messageFromWebView: $loginViewMessage,
-                scriptExecutionRequest: scriptExecutionRequest,
                 configuration: WebViewConfigurations.makeConfiguration(onLoadScripts: [.findUserName, .findThemeColor]))
         }
         .padding()

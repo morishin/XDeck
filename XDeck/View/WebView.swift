@@ -9,11 +9,9 @@ struct WebView: NSViewRepresentable {
     @Binding var url: URL
     @Binding var alertMessage: String?
     @Binding var messageFromWebView: String?
-    var scriptExecutionRequest: String? = nil
 
     @AppStorage("pageZoom") var pageZoom: Double = 1
 
-    var scriptExecutionToken: Int = 0
     var refreshSwitch: Bool = false
     var hideAds: Bool = false
     var configuration: WKWebViewConfiguration? = nil
@@ -21,14 +19,15 @@ struct WebView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let webView: WKWebView
         if let configuration = configuration {
-            webView = WKWebView(frame: .zero, configuration: configuration)
+            webView = ColumnWebView(frame: .zero, configuration: configuration)
         } else {
-            webView = WKWebView()
+            webView = ColumnWebView()
         }
         // Pretend Safari because 𝕏 bans the user agent of WebView
         webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15"
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
+        context.coordinator.setDarkMode(context.environment.colorScheme == .dark, on: webView, applyToCurrentPage: false)
         context.coordinator.setHideAds(hideAds, on: webView, applyToCurrentPage: false)
         let request = URLRequest(url: url)
         webView.load(request)
@@ -45,9 +44,10 @@ struct WebView: NSViewRepresentable {
             let request = URLRequest(url: url)
             webView.load(request)
             context.coordinator.refreshSwitch = refreshSwitch
-        } else if let script = scriptExecutionRequest, scriptExecutionToken != context.coordinator.lastHandledScriptToken {
-            webView.evaluateJavaScript(script)
-            context.coordinator.lastHandledScriptToken = scriptExecutionToken
+        }
+        let isDarkMode = context.environment.colorScheme == .dark
+        if isDarkMode != context.coordinator.isDarkMode {
+            context.coordinator.setDarkMode(isDarkMode, on: webView, applyToCurrentPage: true)
         }
         if hideAds != context.coordinator.hideAds {
             context.coordinator.setHideAds(hideAds, on: webView, applyToCurrentPage: true)
@@ -66,7 +66,8 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     private let owner: WebView
     var lastUrl: URL
     var refreshSwitch: Bool
-    var lastHandledScriptToken: Int
+    private(set) var isDarkMode = false
+    private var themeUserScript: WKUserScript?
     private(set) var hideAds = false
     private let hideAdsUserScript = WebViewConfigurations.hideAdsUserScript
 
@@ -74,22 +75,38 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         self.owner = owner
         self.lastUrl = owner.url
         self.refreshSwitch = false
-        self.lastHandledScriptToken = owner.scriptExecutionToken
         super.init()
         owner.configuration?.userContentController.add(self, name: WebViewConfigurations.handlerName)
+        owner.configuration?.userContentController.add(self, name: WebViewConfigurations.horizontalScrollHandlerName)
+    }
+
+    // Replaces the theme user script, so that later page loads use the current theme, and reloads an
+    // X page to apply it right away if requested. Other sites follow the web view's appearance.
+    func setDarkMode(_ isDarkMode: Bool, on webView: WKWebView, applyToCurrentPage: Bool) {
+        self.isDarkMode = isDarkMode
+        let script = WebViewConfigurations.themeUserScript(isDark: isDarkMode)
+        replaceUserScript(themeUserScript, with: script, on: webView)
+        themeUserScript = script
+        if applyToCurrentPage, webView.url?.host == "x.com" {
+            webView.evaluateJavaScript(WebViewConfigurations.themeScript(isDark: isDarkMode) + "\nlocation.reload();")
+        }
+    }
+
+    private func replaceUserScript(_ old: WKUserScript?, with new: WKUserScript?, on webView: WKWebView) {
+        let userContentController = webView.configuration.userContentController
+        let otherUserScripts = userContentController.userScripts.filter { $0 !== old }
+        userContentController.removeAllUserScripts()
+        otherUserScripts.forEach(userContentController.addUserScript)
+        if let new {
+            userContentController.addUserScript(new)
+        }
     }
 
     // Adds or removes the Hide Ads user script so that it follows the toggle on later page loads
     // (including reloads), and applies the change to the current page right away if requested.
     func setHideAds(_ hideAds: Bool, on webView: WKWebView, applyToCurrentPage: Bool) {
         self.hideAds = hideAds
-        let userContentController = webView.configuration.userContentController
-        let otherUserScripts = userContentController.userScripts.filter { $0 !== hideAdsUserScript }
-        userContentController.removeAllUserScripts()
-        otherUserScripts.forEach(userContentController.addUserScript)
-        if hideAds {
-            userContentController.addUserScript(hideAdsUserScript)
-        }
+        replaceUserScript(hideAdsUserScript, with: hideAds ? hideAdsUserScript : nil, on: webView)
         if applyToCurrentPage {
             webView.evaluateJavaScript(hideAds ? WebViewConfigurations.hideAds : WebViewConfigurations.showAds)
         }
@@ -133,6 +150,13 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
 
     // MARK: WKScriptMessageHandler
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == WebViewConfigurations.horizontalScrollHandlerName {
+            if let webView = message.webView as? ColumnWebView, let state = message.body as? [String: Bool] {
+                webView.pageCanScrollLeft = state["left"] ?? false
+                webView.pageCanScrollRight = state["right"] ?? false
+            }
+            return
+        }
         guard message.name == WebViewConfigurations.handlerName else { return }
         if let text = message.body as? String,
            let post = try? JSONDecoder().decode(WebViewMessage.self, from: Data(text.utf8)), post.type == .openPost {

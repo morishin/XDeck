@@ -9,9 +9,6 @@
 /* Begin PBXBuildFile section */
 		5B0DC3542A8FC79400268684 /* WebViewConfigurations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B0DC3532A8FC79400268684 /* WebViewConfigurations.swift */; };
 		5B1CC26B2A95026F00DF7D83 /* GitHubIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B1CC26A2A95026F00DF7D83 /* GitHubIcon.swift */; };
-		5B1CC26F2A95944A00DF7D83 /* AppearanceToggle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B1CC26E2A95944A00DF7D83 /* AppearanceToggle.swift */; };
-		5B1CC2712A95968E00DF7D83 /* SunIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B1CC2702A95968E00DF7D83 /* SunIcon.swift */; };
-		5B1CC2732A95969600DF7D83 /* MoonIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B1CC2722A95969600DF7D83 /* MoonIcon.swift */; };
 		5B4A3FE22C17646F00043FC1 /* GitHubSponsorIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B4A3FE12C17646F00043FC1 /* GitHubSponsorIcon.swift */; };
 		5B5685392A92FF2900298476 /* WebViewMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B5685382A92FF2900298476 /* WebViewMessage.swift */; };
 		5B56853B2A93058500298476 /* Color+Hex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B56853A2A93058500298476 /* Color+Hex.swift */; };
@@ -27,6 +24,8 @@
 		5B90B8D52A8E7A2F00185EAA /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B90B8D42A8E7A2F00185EAA /* LoginView.swift */; };
 		5BC7F4812C17EA42002A37C2 /* UpdateButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BC7F4802C17EA42002A37C2 /* UpdateButton.swift */; };
 		5B60A0042C3000000031658B /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0032C3000000031658B /* SettingsView.swift */; };
+		5B60A00C2C3000000031658B /* RulesSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A00B2C3000000031658B /* RulesSettingsView.swift */; };
+		5B60A00E2C3000000031658B /* ColumnWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A00D2C3000000031658B /* ColumnWebView.swift */; };
 		5B60A0062C3000000031658B /* WindowCloseGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0052C3000000031658B /* WindowCloseGuard.swift */; };
 		5B60A0082C3000000031658B /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0072C3000000031658B /* AboutView.swift */; };
 		5B60A00A2C3000000031658B /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0092C3000000031658B /* UpdateChecker.swift */; };
@@ -36,9 +35,6 @@
 /* Begin PBXFileReference section */
 		5B0DC3532A8FC79400268684 /* WebViewConfigurations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewConfigurations.swift; sourceTree = "<group>"; };
 		5B1CC26A2A95026F00DF7D83 /* GitHubIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubIcon.swift; sourceTree = "<group>"; };
-		5B1CC26E2A95944A00DF7D83 /* AppearanceToggle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceToggle.swift; sourceTree = "<group>"; };
-		5B1CC2702A95968E00DF7D83 /* SunIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SunIcon.swift; sourceTree = "<group>"; };
-		5B1CC2722A95969600DF7D83 /* MoonIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoonIcon.swift; sourceTree = "<group>"; };
 		5B4A3FE12C17646F00043FC1 /* GitHubSponsorIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubSponsorIcon.swift; sourceTree = "<group>"; };
 		5B5685382A92FF2900298476 /* WebViewMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewMessage.swift; sourceTree = "<group>"; };
 		5B56853A2A93058500298476 /* Color+Hex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Color+Hex.swift"; sourceTree = "<group>"; };
@@ -56,6 +52,8 @@
 		5B90B8D42A8E7A2F00185EAA /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		5BC7F4802C17EA42002A37C2 /* UpdateButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateButton.swift; sourceTree = "<group>"; };
 		5B60A0032C3000000031658B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		5B60A00B2C3000000031658B /* RulesSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesSettingsView.swift; sourceTree = "<group>"; };
+		5B60A00D2C3000000031658B /* ColumnWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColumnWebView.swift; sourceTree = "<group>"; };
 		5B60A0052C3000000031658B /* WindowCloseGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowCloseGuard.swift; sourceTree = "<group>"; };
 		5B60A0072C3000000031658B /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		5B60A0092C3000000031658B /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
@@ -80,10 +78,11 @@
 				5B90B8C42A8E6D7300185EAA /* ContentView.swift */,
 				5BC7F4802C17EA42002A37C2 /* UpdateButton.swift */,
 				5B60A0032C3000000031658B /* SettingsView.swift */,
+				5B60A00B2C3000000031658B /* RulesSettingsView.swift */,
+				5B60A00D2C3000000031658B /* ColumnWebView.swift */,
 				5B60A0052C3000000031658B /* WindowCloseGuard.swift */,
 				5B60A0072C3000000031658B /* AboutView.swift */,
 				5B60A0092C3000000031658B /* UpdateChecker.swift */,
-				5B1CC26E2A95944A00DF7D83 /* AppearanceToggle.swift */,
 				5B90B8D42A8E7A2F00185EAA /* LoginView.swift */,
 				5B90B8D12A8E6E6400185EAA /* WebView.swift */,
 			);
@@ -106,8 +105,6 @@
 			children = (
 				5B1CC26A2A95026F00DF7D83 /* GitHubIcon.swift */,
 				5B4A3FE12C17646F00043FC1 /* GitHubSponsorIcon.swift */,
-				5B1CC2722A95969600DF7D83 /* MoonIcon.swift */,
-				5B1CC2702A95968E00DF7D83 /* SunIcon.swift */,
 			);
 			path = Icon;
 			sourceTree = "<group>";
@@ -236,15 +233,15 @@
 			files = (
 				5B56853B2A93058500298476 /* Color+Hex.swift in Sources */,
 				5B90B8D22A8E6E6400185EAA /* WebView.swift in Sources */,
-				5B1CC26F2A95944A00DF7D83 /* AppearanceToggle.swift in Sources */,
 				5B5685392A92FF2900298476 /* WebViewMessage.swift in Sources */,
 				5B90B8C52A8E6D7300185EAA /* ContentView.swift in Sources */,
 				5B90B8D52A8E7A2F00185EAA /* LoginView.swift in Sources */,
 				5B90B8C32A8E6D7300185EAA /* XDeckApp.swift in Sources */,
-				5B1CC2732A95969600DF7D83 /* MoonIcon.swift in Sources */,
 				5B4A3FE22C17646F00043FC1 /* GitHubSponsorIcon.swift in Sources */,
 				5BC7F4812C17EA42002A37C2 /* UpdateButton.swift in Sources */,
 				5B60A0042C3000000031658B /* SettingsView.swift in Sources */,
+				5B60A00C2C3000000031658B /* RulesSettingsView.swift in Sources */,
+				5B60A00E2C3000000031658B /* ColumnWebView.swift in Sources */,
 				5B60A0062C3000000031658B /* WindowCloseGuard.swift in Sources */,
 				5B60A0082C3000000031658B /* AboutView.swift in Sources */,
 				5B60A00A2C3000000031658B /* UpdateChecker.swift in Sources */,
@@ -252,7 +249,6 @@
 				5B5F42252AAA368E0031658B /* AppConfig.swift in Sources */,
 				5B60A0022C3000000031658B /* SettingsFile.swift in Sources */,
 				5B1CC26B2A95026F00DF7D83 /* GitHubIcon.swift in Sources */,
-				5B1CC2712A95968E00DF7D83 /* SunIcon.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -314,7 +310,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.3;
-				MARKETING_VERSION = 3.3;
+				MARKETING_VERSION = 4.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -374,7 +370,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.3;
-				MARKETING_VERSION = 3.3;
+				MARKETING_VERSION = 4.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;

@@ -38,9 +38,10 @@ struct WebViewConfigurations {
     }
 
     static let handlerName = "handler";
+    static let horizontalScrollHandlerName = "horizontalScroll"
     private static let videoAutoplay = (try? AppConfig.launch.get())?.videoAutoplay ?? true
 
-    static func makeConfiguration(onLoadScripts: [OnLoadScript]) -> WKWebViewConfiguration {
+    static func makeConfiguration(onLoadScripts: [OnLoadScript], rules: [AppConfig.Rule] = []) -> WKWebViewConfiguration {
         let script = [
             onLoadScripts.filter({ !$0.runAfterLoad }).map(\.scriptContent).joined(separator: "\n"),
             wrapOnLoad(contents: onLoadScripts.filter({ $0.runAfterLoad }).map(\.scriptContent)),
@@ -55,7 +56,84 @@ struct WebViewConfigurations {
             source: script,
             injectionTime: .atDocumentStart, forMainFrameOnly: true)
         userContentController.addUserScript(userScript)
+        userContentController.addUserScript(
+            WKUserScript(source: reportHorizontalScroll, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        rules.flatMap(userScripts(for:)).forEach(userContentController.addUserScript)
         return configuration
+    }
+
+    // Tells ColumnWebView whether anything under the pointer can scroll further left or right. It's
+    // checked when the pointer moves or something scrolls, and reported only when the answer changes.
+    private static let reportHorizontalScroll: String = """
+        (() => {
+          let path = [];
+          let scheduled = false;
+          let last = '';
+          const report = () => {
+            scheduled = false;
+            let left = false;
+            let right = false;
+            for (const element of path) {
+              if (!(element instanceof Element)) continue;
+              const range = element.scrollWidth - element.clientWidth;
+              if (range <= 1) continue;
+              const style = getComputedStyle(element);
+              const isRoot = element === document.documentElement;
+              const scrolls = isRoot ? !['hidden', 'clip'].includes(style.overflowX) : ['auto', 'scroll'].includes(style.overflowX);
+              if (!scrolls) continue;
+              const start = style.direction === 'rtl' ? -range : 0;
+              left = left || element.scrollLeft > start + 1;
+              right = right || element.scrollLeft < start + range - 1;
+            }
+            const state = JSON.stringify({ left, right });
+            if (state !== last) {
+              last = state;
+              webkit.messageHandlers.\(horizontalScrollHandlerName).postMessage({ left, right });
+            }
+          };
+          const schedule = () => {
+            if (!scheduled) {
+              scheduled = true;
+              requestAnimationFrame(report);
+            }
+          };
+          document.addEventListener('mousemove', (event) => {
+            path = event.composedPath();
+            schedule();
+          }, { capture: true, passive: true });
+          document.addEventListener('scroll', schedule, { capture: true, passive: true });
+          report();
+        })();
+        """
+
+    // Each rule gets its own user scripts, so that an error in one doesn't stop the others.
+    private static func userScripts(for rule: AppConfig.Rule) -> [WKUserScript] {
+        var scripts: [WKUserScript] = []
+        if !rule.css.isEmpty, let css = javaScriptString(rule.css) {
+            // Added right away to avoid a flash of the unstyled page, then moved after the page's own
+            // style sheets so that it wins over rules of the same specificity.
+            let source = """
+                (() => {
+                  const style = document.createElement('style');
+                  style.dataset.xdeckRule = '\(rule.id)';
+                  style.textContent = \(css);
+                  const append = () => document.documentElement.appendChild(style);
+                  append();
+                  document.addEventListener('DOMContentLoaded', append);
+                })();
+                """
+            scripts.append(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        if !rule.js.isEmpty {
+            // Wrapped in a function so that rules declaring the same names don't collide.
+            let source = "(() => {\n\(rule.js)\n})();"
+            scripts.append(WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
+        return scripts
+    }
+
+    private static func javaScriptString(_ string: String) -> String? {
+        (try? JSONEncoder().encode(string)).flatMap { String(data: $0, encoding: .utf8) }
     }
 
     private static let global: String = """
@@ -287,6 +365,24 @@ struct WebViewConfigurations {
           return cells;
         }
         """
+
+    // X picks its theme from the night_mode cookie: 0 is light, anything else is one of its dark
+    // themes, which is left as the user picked it on X.
+    static func themeScript(isDark: Bool) -> String {
+        """
+        (() => {
+          const mode = document.cookie.match(/(?:^|;\\s*)night_mode=(\\d+)/)?.[1];
+          if (mode === undefined || (mode !== '0') !== \(isDark)) {
+            document.cookie = 'night_mode=\(isDark ? 1 : 0); domain=.x.com; path=/; max-age=31536000';
+          }
+        })();
+        """
+    }
+
+    // Like hideAdsUserScript, added and replaced by WebView as the theme changes.
+    static func themeUserScript(isDark: Bool) -> WKUserScript {
+        WKUserScript(source: themeScript(isDark: isDark), injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
 
     // Injected into every page load while Hide Ads is on. It's a separate user script from the ones
     // built by makeConfiguration so that WebView can add or remove it when the toggle changes;
