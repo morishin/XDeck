@@ -19,9 +19,9 @@ struct WebView: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let webView: WKWebView
         if let configuration = configuration {
-            webView = WKWebView(frame: .zero, configuration: configuration)
+            webView = ColumnWebView(frame: .zero, configuration: configuration)
         } else {
-            webView = WKWebView()
+            webView = ColumnWebView()
         }
         // Pretend Safari because 𝕏 bans the user agent of WebView
         webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15"
@@ -77,6 +77,7 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         self.refreshSwitch = false
         super.init()
         owner.configuration?.userContentController.add(self, name: WebViewConfigurations.handlerName)
+        owner.configuration?.userContentController.add(self, name: WebViewConfigurations.horizontalScrollHandlerName)
     }
 
     // Replaces the theme user script, so that later page loads use the current theme, and reloads an
@@ -149,6 +150,13 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
 
     // MARK: WKScriptMessageHandler
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == WebViewConfigurations.horizontalScrollHandlerName {
+            if let webView = message.webView as? ColumnWebView, let state = message.body as? [String: Bool] {
+                webView.pageCanScrollLeft = state["left"] ?? false
+                webView.pageCanScrollRight = state["right"] ?? false
+            }
+            return
+        }
         guard message.name == WebViewConfigurations.handlerName else { return }
         if let text = message.body as? String,
            let post = try? JSONDecoder().decode(WebViewMessage.self, from: Data(text.utf8)), post.type == .openPost {

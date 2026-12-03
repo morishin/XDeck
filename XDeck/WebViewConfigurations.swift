@@ -38,6 +38,7 @@ struct WebViewConfigurations {
     }
 
     static let handlerName = "handler";
+    static let horizontalScrollHandlerName = "horizontalScroll"
     private static let videoAutoplay = (try? AppConfig.launch.get())?.videoAutoplay ?? true
 
     static func makeConfiguration(onLoadScripts: [OnLoadScript], rules: [AppConfig.Rule] = []) -> WKWebViewConfiguration {
@@ -55,9 +56,55 @@ struct WebViewConfigurations {
             source: script,
             injectionTime: .atDocumentStart, forMainFrameOnly: true)
         userContentController.addUserScript(userScript)
+        userContentController.addUserScript(
+            WKUserScript(source: reportHorizontalScroll, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         rules.flatMap(userScripts(for:)).forEach(userContentController.addUserScript)
         return configuration
     }
+
+    // Tells ColumnWebView whether anything under the pointer can scroll further left or right. It's
+    // checked when the pointer moves or something scrolls, and reported only when the answer changes.
+    private static let reportHorizontalScroll: String = """
+        (() => {
+          let path = [];
+          let scheduled = false;
+          let last = '';
+          const report = () => {
+            scheduled = false;
+            let left = false;
+            let right = false;
+            for (const element of path) {
+              if (!(element instanceof Element)) continue;
+              const range = element.scrollWidth - element.clientWidth;
+              if (range <= 1) continue;
+              const style = getComputedStyle(element);
+              const isRoot = element === document.documentElement;
+              const scrolls = isRoot ? !['hidden', 'clip'].includes(style.overflowX) : ['auto', 'scroll'].includes(style.overflowX);
+              if (!scrolls) continue;
+              const start = style.direction === 'rtl' ? -range : 0;
+              left = left || element.scrollLeft > start + 1;
+              right = right || element.scrollLeft < start + range - 1;
+            }
+            const state = JSON.stringify({ left, right });
+            if (state !== last) {
+              last = state;
+              webkit.messageHandlers.\(horizontalScrollHandlerName).postMessage({ left, right });
+            }
+          };
+          const schedule = () => {
+            if (!scheduled) {
+              scheduled = true;
+              requestAnimationFrame(report);
+            }
+          };
+          document.addEventListener('mousemove', (event) => {
+            path = event.composedPath();
+            schedule();
+          }, { capture: true, passive: true });
+          document.addEventListener('scroll', schedule, { capture: true, passive: true });
+          report();
+        })();
+        """
 
     // Each rule gets its own user scripts, so that an error in one doesn't stop the others.
     private static func userScripts(for rule: AppConfig.Rule) -> [WKUserScript] {
