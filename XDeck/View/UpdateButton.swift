@@ -13,10 +13,14 @@ struct UpdateButton: View {
         #endif
     }
 
+    private var versionLabel: String {
+        "v\(UpdateChecker.currentVersion)" + (Self.isDebug ? " (dev)" : "")
+    }
+
     var body: some View {
         HStack {
             if case .available(let version) = checker.status {
-                Text("v\(UpdateChecker.currentVersion) (v\(version) is available)")
+                Text("\(versionLabel) (v\(version) is available)")
                 Button {
                     openURL(UpdateChecker.latestReleaseUrl)
                 } label: {
@@ -33,7 +37,7 @@ struct UpdateButton: View {
                     }
                 }
             } else {
-                Text("v\(UpdateChecker.currentVersion)" + (Self.isDebug ? " (dev)" : ""))
+                Text(versionLabel)
             }
         }
         .task { await checker.check() }
