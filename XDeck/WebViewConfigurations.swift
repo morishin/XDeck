@@ -38,7 +38,7 @@ struct WebViewConfigurations {
     }
 
     static let handlerName = "handler";
-    private static let videoAutoplay = AppConfig.loadConfig()?.videoAutoplay ?? true
+    private static let videoAutoplay = (try? AppConfig.launch.get())?.videoAutoplay ?? true
 
     static func makeConfiguration(onLoadScripts: [OnLoadScript]) -> WKWebViewConfiguration {
         let script = [

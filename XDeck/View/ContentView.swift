@@ -61,7 +61,6 @@ struct ContentView: View {
     @State var scriptExecutionRequest: String? = nil
     @State var scriptExecutionToken: Int = 0
     @State var isDarkModeUpdating: Bool = false
-    @State var isShowConfirmOpenPreference: Bool = false
 
     @State var webViewMessage: String? = nil
     @State var loginViewMessage: String? = nil
@@ -252,27 +251,6 @@ struct ContentView: View {
                             .opacity(0)
                         }
 
-                        Button(",") {
-                            isShowConfirmOpenPreference = true
-                        }
-                        .keyboardShortcut(",")
-                        .opacity(0)
-                        .alert(isPresented: $isShowConfirmOpenPreference) {
-                            Alert(
-                                title: Text("Do you open settings folder?"),
-                                message: Text("Please edit settings.json and restart app."),
-                                primaryButton: .default(
-                                    Text("Open Folder"),
-                                    action: {
-                                        NSWorkspace.shared.open(AppConfig.configDirectoryUrl)
-                                        isShowConfirmOpenPreference = false
-                                    }),
-                                secondaryButton: .cancel(Text("Cancel"), action: {
-                                    isShowConfirmOpenPreference = false
-                                })
-                            )
-                        }
-
                         if profileUrl != nil {
                             VStack(alignment: .leading, spacing: 0) {
                                 // Its own ScrollView, separate from the bottom toolbar below: the toolbar's
@@ -381,8 +359,11 @@ struct ContentView: View {
                                             Text("⌘F Fit Window")
                                                 .foregroundColor(Self.textColor(for: backgroundColor))
                                         }
-                                        Text("⌘, Settings")
-                                            .foregroundColor(Self.textColor(for: backgroundColor))
+                                        OpenSettingsButton {
+                                            Text("⌘, Settings")
+                                                .foregroundColor(Self.textColor(for: backgroundColor))
+                                        }
+                                        .buttonStyle(.plain)
                                         Spacer()
                                     }
                                     // Without this, the trailing Spacer expands to fill whatever width the

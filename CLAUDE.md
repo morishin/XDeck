@@ -32,6 +32,9 @@ MVVM pattern with JavaScript injection for web content manipulation.
 - `XDeck/View/WebView.swift` — `NSViewRepresentable` WKWebView wrapper with custom user agent
 - `XDeck/WebViewConfigurations.swift` — All JavaScript injection logic (ad blocking, theme detection, username extraction)
 - `XDeck/Config/AppConfig.swift` — JSON config model (`~/.config/XDeck/settings.json`)
+- `XDeck/Config/SettingsFile.swift` — Reading and writing `settings.json` (keeps keys the app doesn't know about)
+- `XDeck/View/SettingsView.swift` — Settings window (⌘,)
+- `XDeck/View/WindowCloseGuard.swift` — Confirms closing the settings window with unsaved changes
 
 ### Configuration
 

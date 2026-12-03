@@ -25,17 +25,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct XDeckApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    private let appConfig = AppConfig.loadConfig()
+    @StateObject private var settingsModel = SettingsModel()
 
     var body: some Scene {
         // Not WindowGroup, which discards a window's views (and so the web views) when it's closed.
         Window("XDeck", id: "main") {
-            if let appConfig {
+            switch AppConfig.launch {
+            case .success(let appConfig):
                 ContentView(appConfig: appConfig)
-            } else {
-                VStack(alignment: .center) {
-                    Text("Error: Failed to load config file")
-                }
+            case .failure:
+                ConfigErrorView(model: settingsModel)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .windowStyle(.hiddenTitleBar)
@@ -44,5 +44,9 @@ struct XDeckApp: App {
         // it's known, since the exact fit can't be computed in advance (WebView/scrollbar
         // rendering introduces small, hard-to-predict width differences).
         .defaultSize(width: AppConfig.defaultWindowWidth, height: AppConfig.defaultWindowHeight)
+
+        Settings {
+            SettingsView(model: settingsModel)
+        }
     }
 }
