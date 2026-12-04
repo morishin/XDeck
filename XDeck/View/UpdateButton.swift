@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The version number in the bottom bar, with an Update button when a newer release exists.
+/// The version number in the title bar, with an Update button when a newer release exists.
 struct UpdateButton: View {
     @ObservedObject private var checker = UpdateChecker.shared
     @Environment(\.openURL) private var openURL

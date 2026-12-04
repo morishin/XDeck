@@ -13,7 +13,6 @@ struct AppConfig: Decodable, Equatable {
     var columnWidth: Int?
     var videoAutoplay: Bool?
     var theme: Theme?
-    var showBottomBar: Bool?
     var hideAds: Bool?
     var columns: [Column]
     var rules: [Rule]?
@@ -45,6 +44,42 @@ struct AppConfig: Decodable, Equatable {
     /// Until settings.json has the key, the value stored by earlier versions is used.
     var isHidingAds: Bool {
         hideAds ?? UserDefaults.standard.bool(forKey: Self.legacyHideAdsKey)
+    }
+
+    /// The configuration without the settings that apply right away, which include the order of
+    /// the columns.
+    var restartRequiringPart: AppConfig {
+        var config = self
+        config.theme = nil
+        config.hideAds = nil
+        config.columnWidth = nil
+        let definedRules = Set((rules ?? []).map(\.id))
+        config.columns = columnContents.map { content in
+            Column(type: content.type, url: content.url, rules: content.ruleIDs.intersection(definedRules).sorted())
+        }
+        .sorted { String(describing: $0) < String(describing: $1) }
+        return config
+    }
+
+    var columnContents: [ColumnContent] {
+        let definedRules = Set((rules ?? []).map(\.id))
+        return columns.map {
+            ColumnContent(type: $0.type, url: $0.url, ruleIDs: Set($0.rules ?? []).intersection(definedRules))
+        }
+    }
+
+    /// What a column shows, wherever it is.
+    struct ColumnContent: Hashable {
+        var type: Column.ColumnType
+        var url: String?
+        var ruleIDs: Set<String>
+
+        init(type: Column.ColumnType, url: String?, ruleIDs: Set<String>) {
+            self.type = type
+            // Only custom columns use it.
+            self.url = type == .custom ? url ?? "" : nil
+            self.ruleIDs = ruleIDs
+        }
     }
 
     /// The enabled rules applied to a column, in the order they're listed.
@@ -86,7 +121,8 @@ struct AppConfig: Decodable, Equatable {
     }
     private static let configSchemaFileUrl = configDirectoryUrl.appending(path: "schema.json")
 
-    // The configuration the app is running with. Changes to settings.json apply after a restart.
+    // The configuration the app started with. Apart from those in LiveSettings, changes to settings.json
+    // apply after a restart.
     static let launch: Result<AppConfig, Error> = Result { try SettingsFile.load().config }
 
     static func defaultConfigData() throws -> Data {

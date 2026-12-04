@@ -27,6 +27,10 @@
 		5B60A00C2C3000000031658B /* RulesSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A00B2C3000000031658B /* RulesSettingsView.swift */; };
 		5B60A00E2C3000000031658B /* ColumnWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A00D2C3000000031658B /* ColumnWebView.swift */; };
 		5B60A0062C3000000031658B /* WindowCloseGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0052C3000000031658B /* WindowCloseGuard.swift */; };
+		5B60A0102C3000000031658B /* ExternalLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A00F2C3000000031658B /* ExternalLinks.swift */; };
+		5B60A0132C3000000031658B /* ViewCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0122C3000000031658B /* ViewCommands.swift */; };
+		5B60A0152C3000000031658B /* LiveSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0142C3000000031658B /* LiveSettings.swift */; };
+		5B60A0172C3000000031658B /* LoadingCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0162C3000000031658B /* LoadingCover.swift */; };
 		5B60A0082C3000000031658B /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0072C3000000031658B /* AboutView.swift */; };
 		5B60A00A2C3000000031658B /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0092C3000000031658B /* UpdateChecker.swift */; };
 		C8296B1C2F8A811D00AF6E99 /* XDeck.icon in Resources */ = {isa = PBXBuildFile; fileRef = C8296B1B2F8A811D00AF6E99 /* XDeck.icon */; };
@@ -55,6 +59,11 @@
 		5B60A00B2C3000000031658B /* RulesSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulesSettingsView.swift; sourceTree = "<group>"; };
 		5B60A00D2C3000000031658B /* ColumnWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColumnWebView.swift; sourceTree = "<group>"; };
 		5B60A0052C3000000031658B /* WindowCloseGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowCloseGuard.swift; sourceTree = "<group>"; };
+		5B60A00F2C3000000031658B /* ExternalLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalLinks.swift; sourceTree = "<group>"; };
+		5B60A0122C3000000031658B /* ViewCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewCommands.swift; sourceTree = "<group>"; };
+		5B60A0142C3000000031658B /* LiveSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSettings.swift; sourceTree = "<group>"; };
+		5B60A0162C3000000031658B /* LoadingCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoadingCover.swift; sourceTree = "<group>"; };
+		5B60A0112C3000000031658B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5B60A0072C3000000031658B /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		5B60A0092C3000000031658B /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		C8296B1B2F8A811D00AF6E99 /* XDeck.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = XDeck.icon; sourceTree = "<group>"; };
@@ -81,6 +90,10 @@
 				5B60A00B2C3000000031658B /* RulesSettingsView.swift */,
 				5B60A00D2C3000000031658B /* ColumnWebView.swift */,
 				5B60A0052C3000000031658B /* WindowCloseGuard.swift */,
+				5B60A00F2C3000000031658B /* ExternalLinks.swift */,
+				5B60A0122C3000000031658B /* ViewCommands.swift */,
+				5B60A0142C3000000031658B /* LiveSettings.swift */,
+				5B60A0162C3000000031658B /* LoadingCover.swift */,
 				5B60A0072C3000000031658B /* AboutView.swift */,
 				5B60A0092C3000000031658B /* UpdateChecker.swift */,
 				5B90B8D42A8E7A2F00185EAA /* LoginView.swift */,
@@ -130,6 +143,7 @@
 			isa = PBXGroup;
 			children = (
 				5B90B8C22A8E6D7300185EAA /* XDeckApp.swift */,
+				5B60A0112C3000000031658B /* Info.plist */,
 				5B1CC26C2A95051600DF7D83 /* View */,
 				5B0DC3532A8FC79400268684 /* WebViewConfigurations.swift */,
 				5B5685382A92FF2900298476 /* WebViewMessage.swift */,
@@ -243,6 +257,10 @@
 				5B60A00C2C3000000031658B /* RulesSettingsView.swift in Sources */,
 				5B60A00E2C3000000031658B /* ColumnWebView.swift in Sources */,
 				5B60A0062C3000000031658B /* WindowCloseGuard.swift in Sources */,
+				5B60A0102C3000000031658B /* ExternalLinks.swift in Sources */,
+				5B60A0132C3000000031658B /* ViewCommands.swift in Sources */,
+				5B60A0152C3000000031658B /* LiveSettings.swift in Sources */,
+				5B60A0172C3000000031658B /* LoadingCover.swift in Sources */,
 				5B60A0082C3000000031658B /* AboutView.swift in Sources */,
 				5B60A00A2C3000000031658B /* UpdateChecker.swift in Sources */,
 				5B0DC3542A8FC79400268684 /* WebViewConfigurations.swift in Sources */,
@@ -310,7 +328,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.3;
-				MARKETING_VERSION = 4.0;
+				MARKETING_VERSION = 4.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -370,7 +388,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 13.3;
-				MARKETING_VERSION = 4.0;
+				MARKETING_VERSION = 4.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = macosx;
@@ -395,6 +413,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = XDeck/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -423,6 +442,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = XDeck/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (

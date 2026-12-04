@@ -30,14 +30,18 @@ MVVM pattern with JavaScript injection for web content manipulation.
 - `XDeck/XDeckApp.swift` — App entry point, loads config
 - `XDeck/View/ContentView.swift` — Multi-column layout, keyboard shortcuts, toolbar
 - `XDeck/View/WebView.swift` — `NSViewRepresentable` WKWebView wrapper with custom user agent
+- `XDeck/View/LoadingCover.swift` — Covers the window at launch until the columns are ready (`reportColumnReady` in `WebViewConfigurations`)
 - `XDeck/View/ColumnWebView.swift` — Passes horizontal scrolling on to the columns when the page can't scroll further
+- `XDeck/View/ExternalLinks.swift` — X links from other apps (`open -a`, `xdeck://`), shown in the leftmost X column. `XDeck/Info.plist` declares the scheme
 - `XDeck/WebViewConfigurations.swift` — All JavaScript injection logic (ad blocking, theme detection, username extraction)
 - `XDeck/Config/AppConfig.swift` — JSON config model (`~/.config/XDeck/settings.json`)
 - `XDeck/Config/SettingsFile.swift` — Reading and writing `settings.json` (keeps keys the app doesn't know about)
+- `XDeck/View/ViewCommands.swift` — View menu (zoom, refresh, fit window)
+- `XDeck/View/LiveSettings.swift` — Settings that apply without a restart (theme, column width, Hide ads, column order), previewed while editing
 - `XDeck/View/SettingsView.swift` — Settings window (⌘,)
 - `XDeck/View/RulesSettingsView.swift` — Rules tab (custom CSS / JavaScript per column) and its code editor
 - `XDeck/View/AboutView.swift` — About tab (version, update check, links)
-- `XDeck/View/UpdateChecker.swift` — Latest release check, shared by the bottom bar (`UpdateButton.swift`) and the About tab
+- `XDeck/View/UpdateChecker.swift` — Latest release check, shared by the title bar (`UpdateButton.swift`) and the About tab
 - `XDeck/View/WindowCloseGuard.swift` — Confirms closing the settings window with unsaved changes
 
 ### Configuration

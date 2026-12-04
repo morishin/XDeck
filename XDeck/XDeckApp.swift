@@ -31,6 +31,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // Links from `open -a XDeck <url>`, xdeck:// URLs, and apps that route links.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        ExternalLinks.shared.open(urls)
+        application.activate(ignoringOtherApps: true)
+        // The window may have been closed with ⌘W.
+        application.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }?.makeKeyAndOrderFront(nil)
+    }
+
     // Without this, macOS restores the window frame from the previous launch, which
     // overrides `.defaultSize` and makes the configured columnWidth-based initial size unreliable.
     func applicationShouldRestoreApplicationState(_ app: NSApplication) -> Bool { false }
@@ -38,16 +46,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Keeps the app running after ⌘W so that reopening the window from the Dock restores it as it was.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-}
-
-private extension AppConfig.Theme {
-    var appearance: NSAppearance? {
-        switch self {
-        case .system: return nil
-        case .light: return NSAppearance(named: .aqua)
-        case .dark: return NSAppearance(named: .darkAqua)
-        }
-    }
 }
 
 @main
@@ -72,6 +70,9 @@ struct XDeckApp: App {
         // it's known, since the exact fit can't be computed in advance (WebView/scrollbar
         // rendering introduces small, hard-to-predict width differences).
         .defaultSize(width: AppConfig.defaultWindowWidth, height: AppConfig.defaultWindowHeight)
+        .commands {
+            ViewCommands()
+        }
 
         Settings {
             SettingsView(model: settingsModel)

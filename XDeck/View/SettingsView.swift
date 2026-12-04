@@ -3,7 +3,11 @@ import AppKit
 
 @MainActor
 final class SettingsModel: ObservableObject {
-    @Published var draft = SettingsDraft(isColumnWidthFixed: false, columnWidth: "", videoAutoplay: true, columns: [])
+    @Published var draft = SettingsDraft(isColumnWidthFixed: false, columnWidth: "", videoAutoplay: true, columns: []) {
+        didSet {
+            if baseline != nil { LiveSettings.shared.apply(draft) }
+        }
+    }
     @Published var errorMessage: String?
     @Published var isShowingConflict = false
     @Published private(set) var file: SettingsFile?
@@ -19,9 +23,16 @@ final class SettingsModel: ObservableObject {
         return draft != baseline
     }
 
+    /// Whether the saved settings differ from the running ones in a way that takes a restart.
     var needsRestart: Bool {
         guard let file else { return false }
-        return file.config != (try? AppConfig.launch.get())
+        return file.config.restartRequiringPart != (try? AppConfig.launch.get())?.restartRequiringPart
+    }
+
+    /// Whether saving now would be followed by a restart.
+    var savingRestarts: Bool {
+        guard let baseline else { return needsRestart }
+        return needsRestart || draft.requiresRestart(comparedTo: baseline)
     }
 
     func reload() {
@@ -29,8 +40,12 @@ final class SettingsModel: ObservableObject {
         do {
             let file = try SettingsFile.load()
             self.file = file
-            draft = file.draft
-            baseline = draft
+            // Read once: each read gives the columns new ids, which would count as changes.
+            let loaded = file.draft
+            baseline = loaded
+            draft = loaded
+            // Ends any preview of unsaved changes.
+            LiveSettings.shared.apply(draft, isSaved: true)
             loadError = nil
         } catch {
             file = nil
@@ -44,13 +59,14 @@ final class SettingsModel: ObservableObject {
         if !isDirty { reload() }
     }
 
-    var canSaveAndRestart: Bool {
+    var canSave: Bool {
         (isDirty && draft.validationError == nil) || (!isDirty && needsRestart)
     }
 
-    func saveAndRestart(overwritingOutsideChanges: Bool = false) {
+    /// Saves the changes, and restarts if they need it.
+    func commit(overwritingOutsideChanges: Bool = false) {
         if isDirty, !save(overwritingOutsideChanges: overwritingOutsideChanges) { return }
-        restart()
+        if needsRestart { restart() }
     }
 
     private func save(overwritingOutsideChanges: Bool) -> Bool {
@@ -158,7 +174,7 @@ struct SettingsView: View {
         .background(WindowCloseGuard(hasUnsavedChanges: { model.isDirty }, discardChanges: { model.reload() }))
         .alert("The settings file was changed outside XDeck", isPresented: $model.isShowingConflict) {
             Button("Reload") { model.reload() }
-            Button("Overwrite and Restart") { model.saveAndRestart(overwritingOutsideChanges: true) }
+            Button("Overwrite") { model.commit(overwritingOutsideChanges: true) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Reload discards your changes here. Overwrite applies them on top of the new file.")
@@ -188,10 +204,10 @@ struct SettingsView: View {
                 // Not bound to Esc while editing code, where it would discard everything typed.
                 .keyboardShortcut(tab == .rules ? nil : .cancelAction)
                 // Not the default button: Return in a text field shouldn't restart the app.
-                Button("Save & Restart") { model.saveAndRestart() }
+                Button(model.savingRestarts ? "Save & Restart" : "Save") { model.commit() }
                     .keyboardShortcut("s")
                     .buttonStyle(.borderedProminent)
-                    .disabled(!model.canSaveAndRestart)
+                    .disabled(!model.canSave)
             }
         }
     }
@@ -208,7 +224,6 @@ private struct GeneralSettingsView: View {
                     Text("Light").tag(AppConfig.Theme.light)
                     Text("Dark").tag(AppConfig.Theme.dark)
                 }
-                Toggle("Show bottom bar", isOn: $model.draft.showBottomBar)
             }
             Section {
                 Picker("Column width", selection: $model.draft.isColumnWidthFixed) {
@@ -219,10 +234,6 @@ private struct GeneralSettingsView: View {
                 TextField("Fixed width", text: $model.draft.columnWidth)
                     .multilineTextAlignment(.trailing)
                     .disabled(!model.draft.isColumnWidthFixed)
-            } footer: {
-                Text("With Automatic, columns share the window width.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
             Section {
                 Toggle("Hide ads", isOn: $model.draft.hideAds)

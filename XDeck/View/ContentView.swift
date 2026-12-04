@@ -38,10 +38,15 @@ private struct WindowWidthFitter: NSViewRepresentable {
         }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    // Requests made before this view existed have been handled.
+    func makeCoordinator() -> Coordinator { Coordinator(lastHandledFitRequestToken: fitRequestToken) }
 
     class Coordinator {
-        var lastHandledFitRequestToken = 0
+        var lastHandledFitRequestToken: Int
+
+        init(lastHandledFitRequestToken: Int) {
+            self.lastHandledFitRequestToken = lastHandledFitRequestToken
+        }
     }
 }
 
@@ -50,6 +55,9 @@ struct ContentView: View {
 
     @AppStorage("pageZoom") var pageZoom: Double = 1
     @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var externalLinks = ExternalLinks.shared
+    @ObservedObject private var viewActions = ViewActions.shared
+    @ObservedObject private var liveSettings = LiveSettings.shared
 
     @State var isLoading: Bool = false
     @State var isShowingAlert: Bool = false
@@ -57,15 +65,17 @@ struct ContentView: View {
     // The theme color the page reported. Until it has, a default for the current theme is used.
     @State var pageColor: Color? = nil
 
-    @State var refreshSwitch: Bool = false
-
     @State var webViewMessage: String? = nil
     @State var loginViewMessage: String? = nil
-    @State var expandedColumnIndex: Int? = nil
+    @State var expandedColumnID: Int? = nil
+
+    // The cover shown while XDeck starts.
+    @State private var readyColumns: Set<Int> = []
+    @State private var isLoginFormShown = false
+    @State private var isCovered = true
 
     @State var measuredContentWidth: CGFloat = 0
-    @State var hasFitWindowToContent = false
-    @State var fitWindowRequestToken = 0
+    @State var hasFitWindowToContent: Bool
 
     @State var homeUrl: URL = URL(string: "https://x.com/home")!
     @State var notificationsUrl: URL = URL(string: "https://x.com/notifications")!
@@ -78,33 +88,69 @@ struct ContentView: View {
     private static func defaultBackgroundColor(for colorScheme: ColorScheme) -> Color {
         colorScheme == .dark ? Color(hex: "#17202A") : Color(hex: "#FFFFFF")
     }
-    private static func borderColor(for backgroundColor: Color) -> Color {
-        backgroundColor == Color.white ? Color(hex: "#EFF3F4") : Color(hex: "#38444D")
-    }
     private static func textColor(for backgroundColor: Color) -> Color {
         backgroundColor == Color.white ? Color(hex: "#536471") : Color(hex: "#8b98a5")
     }
 
     init(appConfig: AppConfig) {
         self.appConfig = appConfig
+        // The window is fitted by itself only if XDeck starts with a fixed width, not when one is set
+        // while it's running.
+        _hasFitWindowToContent = State(initialValue: appConfig.columnWidth == nil)
     }
 
     // When columnWidth isn't set, column width is derived from the window's own width
     // (see `baseWidth` below), so fitting the window to the column width would be circular.
     // The fit-to-content feature only makes sense when columnWidth is explicitly configured.
-    private var isWindowFittingEnabled: Bool { appConfig.columnWidth != nil }
+    private var isWindowFittingEnabled: Bool { liveSettings.columnWidth != nil }
+
+    // The columns that have a web view to wait for.
+    private var loadingColumns: Set<Int> {
+        Set(appConfig.columns.indices.filter {
+            appConfig.columns[$0].type != .custom || appConfig.columns[$0].url.flatMap(URL.init(string:)) != nil
+        })
+    }
+
+    private var isStartupComplete: Bool {
+        profileUrl == nil ? isLoginFormShown : loadingColumns.isSubset(of: readyColumns)
+    }
+
+    // The login check counts as one step, and so does each column.
+    private var startupProgress: Double {
+        Double((profileUrl == nil ? 0 : 1) + readyColumns.count) / Double(loadingColumns.count + 1)
+    }
+
+    private var startupStatus: String {
+        profileUrl == nil ? "Checking login…" : "Loading columns (\(readyColumns.count)/\(loadingColumns.count))"
+    }
+
+    private var waitingColumnNames: String {
+        loadingColumns.subtracting(readyColumns).sorted().map { id in
+            let column = appConfig.columns[id]
+            // There can be several custom columns.
+            guard column.type == .custom, let url = column.url.flatMap(URL.init(string:)), let host = url.host() else {
+                return column.type.title
+            }
+            return host + url.path()
+        }
+        .joined(separator: ", ")
+    }
 
     @ViewBuilder
     private func makeColumn(
-        column: AppConfig.Column, columnIndex: Int, isLeftMostXColumn: Bool, profileUrl: Binding<URL?>, columnWidth: CGFloat
+        column: AppConfig.Column, columnID: Int, isLeftMostXColumn: Bool, profileUrl: Binding<URL?>, columnWidth: CGFloat
     )
         -> some View
     {
         let width = isLeftMostXColumn ? columnWidth + Self.sideHeaderWidth : columnWidth
 
+        let externalLink = isLeftMostXColumn ? externalLinks.pending : nil
         let rules = appConfig.rules(for: column)
         let baseConfiguration: [WebViewConfigurations.OnLoadScript] = {
-            var scripts: [WebViewConfigurations.OnLoadScript] = [.global, .detectMediaOverlay(columnIndex: columnIndex)]
+            let homeTab: Int? = column.type == .forYou ? 0 : column.type == .following ? 1 : nil
+            var scripts: [WebViewConfigurations.OnLoadScript] = [
+                .global, .detectMediaOverlay(columnID: columnID), .reportColumnReady(homeTab: homeTab),
+            ]
             if isLeftMostXColumn {
                 scripts.append(.findThemeColor)
             } else if column.isXColumn {
@@ -118,35 +164,47 @@ struct ContentView: View {
             WebView(
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
-                refreshSwitch: refreshSwitch,
+                refreshSwitch: viewActions.refreshSwitch,
+                externalLink: externalLink,
+                hideAds: liveSettings.hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules, hideAds: appConfig.isHidingAds)
+                    onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules),
+                onReady: { readyColumns.insert(columnID) }
             ).frame(width: width)
         case .following:
             WebView(
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
-                refreshSwitch: refreshSwitch,
+                refreshSwitch: viewActions.refreshSwitch,
+                externalLink: externalLink,
+                hideAds: liveSettings.hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules, hideAds: appConfig.isHidingAds)
+                    onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules),
+                onReady: { readyColumns.insert(columnID) }
             ).frame(width: width)
         case .notifications:
             WebView(
                 isLoading: $isLoading, url: $notificationsUrl,
                 alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
-                refreshSwitch: refreshSwitch,
+                refreshSwitch: viewActions.refreshSwitch,
+                externalLink: externalLink,
+                hideAds: liveSettings.hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
+                    onLoadScripts: baseConfiguration, rules: rules),
+                onReady: { readyColumns.insert(columnID) }
             ).frame(width: width)
         case .profile:
             if let url = Binding(profileUrl) {
                 WebView(
                     isLoading: $isLoading, url: url, alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
-                    refreshSwitch: refreshSwitch,
+                    refreshSwitch: viewActions.refreshSwitch,
+                    externalLink: externalLink,
+                    hideAds: liveSettings.hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
+                        onLoadScripts: baseConfiguration, rules: rules),
+                    onReady: { readyColumns.insert(columnID) }
                 ).frame(width: width)
             }
         case .custom:
@@ -154,9 +212,12 @@ struct ContentView: View {
                 WebView(
                     isLoading: $isLoading, url: .constant(url), alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
-                    refreshSwitch: refreshSwitch,
+                    refreshSwitch: viewActions.refreshSwitch,
+                    externalLink: externalLink,
+                    hideAds: liveSettings.hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
+                        onLoadScripts: baseConfiguration, rules: rules),
+                    onReady: { readyColumns.insert(columnID) }
                 ).frame(width: width)
             }
         }
@@ -167,6 +228,26 @@ struct ContentView: View {
         return appConfig.columns.firstIndex { $0.isXColumn }
     }()
 
+    // The version and the settings button, at the right end of the title bar.
+    private func titleBarItems(height: CGFloat) -> some View {
+        HStack(spacing: 10) {
+            Spacer()
+            UpdateButton()
+            OpenSettingsButton {
+                Image(systemName: "gearshape")
+            }
+            .buttonStyle(.plain)
+            .help("Settings (⌘,)")
+        }
+        .font(.callout)
+        .controlSize(.small)
+        .foregroundColor(Self.textColor(for: backgroundColor))
+        .padding(.trailing, 10)
+        .frame(height: height)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea()
+    }
+
     var body: some View {
         GeometryReader { geometry in
                     // Determine the number of columns from the appConfig.
@@ -174,7 +255,7 @@ struct ContentView: View {
 
                     // If a manual width is provided in the app config, use it;
                     // otherwise compute the base width dynamically.
-                    let manualWidth = appConfig.columnWidth.map(CGFloat.init)
+                    let manualWidth = liveSettings.columnWidth.map(CGFloat.init)
                     let baseWidth: CGFloat = {
                         if let manualWidth = manualWidth {
                             return manualWidth
@@ -193,139 +274,89 @@ struct ContentView: View {
                     let dynamicColumnWidth = baseWidth * CGFloat(pageZoom)
 
                     ZStack {
-                        // Update zoom buttons to change only the zoom factor.
-                        Button("+") {
-                            pageZoom += 0.2
-                        }
-                        .keyboardShortcut("+")
-                        .opacity(0)
-
-                        Button("-") {
-                            pageZoom -= 0.2
-                        }
-                        .keyboardShortcut("-")
-                        .opacity(0)
-
-                        Button(".") {
-                            pageZoom = 1
-                        }
-                        .keyboardShortcut(".")
-                        .opacity(0)
-
-                        Button("r") {
-                            refreshSwitch.toggle()
-                        }
-                        .keyboardShortcut("r")
-                        .opacity(0)
-
-                        if isWindowFittingEnabled {
-                            Button("f") {
-                                fitWindowRequestToken += 1
-                            }
-                            .keyboardShortcut("f")
-                            .opacity(0)
-                        }
-
                         if profileUrl != nil {
-                            VStack(alignment: .leading, spacing: 0) {
-                                // Its own ScrollView, separate from the bottom toolbar below: the toolbar's
-                                // natural width can be wider than a narrow column configuration, and scrolling
-                                // to see the rest of it shouldn't also scroll the columns out of view.
-                                ScrollView(.horizontal) {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        HStack(spacing: 0) {
-                                            ForEach(appConfig.columns.indices, id: \.self) { index in
-                                                let isLeftMostXColumn =
-                                                    index == (appConfig.columns.firstIndex { $0.isXColumn } ?? -1)
-                                                let isExpanded = expandedColumnIndex == index
-                                                let isHidden = expandedColumnIndex != nil && !isExpanded
-                                                let effectiveWidth: CGFloat = isExpanded
-                                                    ? (isLeftMostXColumn ? geometry.size.width - Self.sideHeaderWidth : geometry.size.width)
-                                                    : dynamicColumnWidth
-                                                makeColumn(
-                                                    column: appConfig.columns[index],
-                                                    columnIndex: index,
-                                                    isLeftMostXColumn: isLeftMostXColumn,
-                                                    profileUrl: $profileUrl,
-                                                    columnWidth: isHidden ? 0 : effectiveWidth
-                                                )
-                                                .opacity(isHidden ? 0 : 1)
-                                            }
+                            ScrollView(.horizontal) {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    HStack(spacing: 0) {
+                                        // A column's id is its index in the config XDeck started with, so
+                                        // that its web view moves with it when the columns are reordered.
+                                        ForEach(liveSettings.columnOrder, id: \.self) { id in
+                                            let isLeftMostXColumn =
+                                                id == liveSettings.columnOrder.first { appConfig.columns[$0].isXColumn }
+                                            let isExpanded = expandedColumnID == id
+                                            let isHidden = expandedColumnID != nil && !isExpanded
+                                            let effectiveWidth: CGFloat = isExpanded
+                                                ? (isLeftMostXColumn ? geometry.size.width - Self.sideHeaderWidth : geometry.size.width)
+                                                : dynamicColumnWidth
+                                            makeColumn(
+                                                column: appConfig.columns[id],
+                                                columnID: id,
+                                                isLeftMostXColumn: isLeftMostXColumn,
+                                                profileUrl: $profileUrl,
+                                                columnWidth: isHidden ? 0 : effectiveWidth
+                                            )
+                                            // The leftmost X column runs other scripts, which take a new web view.
+                                            .id(isLeftMostXColumn)
+                                            .opacity(isHidden ? 0 : 1)
                                         }
                                     }
-                                    // Measured here so the window fits the columns themselves.
-                                    .background {
-                                        if isWindowFittingEnabled {
-                                            GeometryReader { contentGeometry in
-                                                Color.clear.preference(
-                                                    key: ContentWidthPreferenceKey.self, value: contentGeometry.size.width)
-                                            }
+                                }
+                                // Measured here so the window fits the columns themselves.
+                                .background {
+                                    if isWindowFittingEnabled {
+                                        GeometryReader { contentGeometry in
+                                            Color.clear.preference(
+                                                key: ContentWidthPreferenceKey.self, value: contentGeometry.size.width)
                                         }
                                     }
-                                    .frame(minWidth: geometry.size.width, alignment: .leading)
                                 }
-                                .alert(isPresented: $isShowingAlert) {
-                                    Alert(title: Text(alertMessage ?? ""))
-                                }
-
-                                if appConfig.showBottomBar ?? true {
-                                    ScrollView(.horizontal) {
-                                        HStack(spacing: 24) {
-                                            UpdateButton()
-                                            Text("⌘+ Zoom In")
-                                                .foregroundColor(Self.textColor(for: backgroundColor))
-                                            Text("⌘- Zoom out")
-                                                .foregroundColor(Self.textColor(for: backgroundColor))
-                                            Text("⌘. Reset Zoom")
-                                                .foregroundColor(Self.textColor(for: backgroundColor))
-                                            Text("⌘R Refresh")
-                                                .foregroundColor(Self.textColor(for: backgroundColor))
-                                            if isWindowFittingEnabled {
-                                                Text("⌘F Fit Window")
-                                                    .foregroundColor(Self.textColor(for: backgroundColor))
-                                            }
-                                            OpenSettingsButton {
-                                                Text("⌘, Settings")
-                                                    .foregroundColor(Self.textColor(for: backgroundColor))
-                                            }
-                                            .buttonStyle(.plain)
-                                            Spacer()
-                                        }
-                                        // Without this, the trailing Spacer expands to fill whatever width the
-                                        // enclosing ScrollView proposes, making this row's measured width track the
-                                        // window's current width instead of its own natural content width.
-                                        .fixedSize(horizontal: true, vertical: false)
-                                        .foregroundColor(Self.textColor(for: backgroundColor))
-                                        .padding()
-                                        .frame(minWidth: geometry.size.width, alignment: .leading)
-                                        .overlay(
-                                            Rectangle()
-                                                .frame(height: 1, alignment: .top)
-                                                .foregroundColor(Self.borderColor(for: backgroundColor)),
-                                            alignment: .top
-                                        )
-                                    }
-                                }
+                                .frame(minWidth: geometry.size.width, alignment: .leading)
+                            }
+                            .alert(isPresented: $isShowingAlert) {
+                                Alert(title: Text(alertMessage ?? ""))
                             }
                         } else {
                             LoginView(
                                 isShowingAlert: $isShowingAlert,
                                 alertMessage: $alertMessage,
-                                loginViewMessage: $loginViewMessage
+                                loginViewMessage: $loginViewMessage,
+                                onLoginForm: { isLoginFormShown = true }
                             )
                         }
 
+                        if isCovered {
+                            LoadingCover(
+                                progress: startupProgress, status: startupStatus,
+                                detail: profileUrl == nil ? "" : waitingColumnNames,
+                                background: Self.defaultBackgroundColor(for: colorScheme),
+                                skip: { isCovered = false }
+                            )
+                            .transition(.opacity)
+                            .zIndex(1)
+                        }
+
+                    }
+                    .animation(.easeInOut(duration: 0.5), value: isCovered)
+                    .onChange(of: isStartupComplete) { isComplete in
+                        if isComplete { isCovered = false }
                     }
                     .background(backgroundColor)
+                    .overlay {
+                        titleBarItems(height: geometry.safeAreaInsets.top)
+                    }
                     .background {
                         if isWindowFittingEnabled {
                             WindowWidthFitter(
                                 contentWidth: measuredContentWidth, hasFit: $hasFitWindowToContent,
-                                fitRequestToken: fitWindowRequestToken)
+                                fitRequestToken: viewActions.fitWindowRequestToken)
                         }
                     }
                     .onPreferenceChange(ContentWidthPreferenceKey.self) { measuredContentWidth = $0 }
                     .onChange(of: colorScheme) { _ in pageColor = nil }
+                    // An expanded column would hide the one that shows the link.
+                    .onChange(of: externalLinks.pending) { link in
+                        if link != nil { expandedColumnID = nil }
+                    }
                     // The onChange modifiers for loginViewMessage, webViewMessage, and alertMessage remain unchanged.
                     .onChange(of: loginViewMessage) { loginViewMessage in
                         if let messageText = loginViewMessage,
@@ -362,9 +393,9 @@ struct ContentView: View {
                                 break
                             case .mediaOverlay:
                                 if message.body == "close" {
-                                    expandedColumnIndex = nil
+                                    expandedColumnID = nil
                                 } else if let index = Int(message.body) {
-                                    expandedColumnIndex = index
+                                    expandedColumnID = index
                                 }
                             }
                         }

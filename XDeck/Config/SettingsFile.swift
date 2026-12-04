@@ -46,8 +46,45 @@ struct SettingsDraft: Equatable {
     var columns: [Column]
     var rules: [Rule] = []
     var theme = AppConfig.Theme.system
-    var showBottomBar = true
     var hideAds = false
+
+    /// Whether something other than the settings that apply right away differs.
+    func requiresRestart(comparedTo other: SettingsDraft) -> Bool {
+        var draft = self
+        draft.theme = other.theme
+        draft.hideAds = other.hideAds
+        draft.isColumnWidthFixed = other.isColumnWidthFixed
+        draft.columnWidth = other.columnWidth
+        // Nor does moving columns around.
+        if Self.counts(columnContents) == Self.counts(other.columnContents) {
+            draft.columns = other.columns
+        }
+        return draft != other
+    }
+
+    var columnContents: [AppConfig.ColumnContent] {
+        let definedRules = Set(rules.map(\.id))
+        return columns.map {
+            AppConfig.ColumnContent(type: $0.type, url: $0.url, ruleIDs: $0.ruleIDs.intersection(definedRules))
+        }
+    }
+
+    /// The order that turns `running` into these columns, as indices into `running`, or nil if
+    /// they aren't the same columns.
+    func columnOrder(of running: [AppConfig.ColumnContent]) -> [Int]? {
+        guard columns.count == running.count else { return nil }
+        var unused = Array(running.indices)
+        var order: [Int] = []
+        for content in columnContents {
+            guard let position = unused.firstIndex(where: { running[$0] == content }) else { return nil }
+            order.append(unused.remove(at: position))
+        }
+        return order
+    }
+
+    private static func counts(_ contents: [AppConfig.ColumnContent]) -> [AppConfig.ColumnContent: Int] {
+        contents.reduce(into: [:]) { $0[$1, default: 0] += 1 }
+    }
 
     mutating func removeRule(id: Rule.ID) {
         rules.removeAll { $0.id == id }
@@ -165,8 +202,7 @@ struct SettingsFile {
                     id: rule.id, name: rule.name ?? "", isEnabled: rule.enabled ?? true, css: rule.css, js: rule.js,
                     original: originalRules.indices.contains(index) ? originalRules[index] : [:])
             },
-            theme: config.theme ?? .system, showBottomBar: config.showBottomBar ?? true,
-            hideAds: config.isHidingAds)
+            theme: config.theme ?? .system, hideAds: config.isHidingAds)
     }
 
     /// Applies what changed between `baseline` and `draft` to this file's contents.
@@ -177,9 +213,6 @@ struct SettingsFile {
         }
         if draft.videoAutoplay != baseline.videoAutoplay {
             json["videoAutoplay"] = draft.videoAutoplay
-        }
-        if draft.showBottomBar != baseline.showBottomBar {
-            json["showBottomBar"] = draft.showBottomBar
         }
         // Also written along with other changes while only an earlier version's value exists.
         let hasLegacyHideAds = config.hideAds == nil

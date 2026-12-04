@@ -11,7 +11,10 @@ struct WebViewConfigurations {
         case clickFollowingTab
         case hideSideHeader
         case hideBottomBar
-        case detectMediaOverlay(columnIndex: Int)
+        case detectMediaOverlay(columnID: Int)
+        /// `homeTab` is the index of the tab a Home column switches to.
+        case reportColumnReady(homeTab: Int?)
+        case reportLoginForm
 
         var scriptContent: String {
             switch self {
@@ -23,7 +26,9 @@ struct WebViewConfigurations {
             case .clickFollowingTab: return WebViewConfigurations.clickFollowingTab
             case .hideSideHeader: return WebViewConfigurations.hideSideHeader
             case .hideBottomBar: return WebViewConfigurations.hideBottomBar
-            case .detectMediaOverlay(let columnIndex): return WebViewConfigurations.detectMediaOverlay(columnIndex: columnIndex)
+            case .detectMediaOverlay(let columnID): return WebViewConfigurations.detectMediaOverlay(columnID: columnID)
+            case .reportColumnReady(let homeTab): return WebViewConfigurations.reportColumnReady(homeTab: homeTab)
+            case .reportLoginForm: return WebViewConfigurations.reportLoginForm
             }
         }
 
@@ -31,7 +36,7 @@ struct WebViewConfigurations {
             switch self {
             case .findUserName, .findThemeColor, .clickForYouTab, .clickFollowingTab, .hideSideHeader, .hideBottomBar, .hidePostArea:
                 return true
-            case .global, .detectMediaOverlay:
+            case .global, .detectMediaOverlay, .reportColumnReady, .reportLoginForm:
                 return false
             }
         }
@@ -39,11 +44,10 @@ struct WebViewConfigurations {
 
     static let handlerName = "handler";
     static let horizontalScrollHandlerName = "horizontalScroll"
+    static let readyHandlerName = "ready"
     private static let videoAutoplay = (try? AppConfig.launch.get())?.videoAutoplay ?? true
 
-    static func makeConfiguration(
-        onLoadScripts: [OnLoadScript], rules: [AppConfig.Rule] = [], hideAds isHidingAds: Bool = false
-    ) -> WKWebViewConfiguration {
+    static func makeConfiguration(onLoadScripts: [OnLoadScript], rules: [AppConfig.Rule] = []) -> WKWebViewConfiguration {
         let script = [
             onLoadScripts.filter({ !$0.runAfterLoad }).map(\.scriptContent).joined(separator: "\n"),
             wrapOnLoad(contents: onLoadScripts.filter({ $0.runAfterLoad }).map(\.scriptContent)),
@@ -60,12 +64,61 @@ struct WebViewConfigurations {
         userContentController.addUserScript(userScript)
         userContentController.addUserScript(
             WKUserScript(source: reportHorizontalScroll, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        if isHidingAds {
-            userContentController.addUserScript(
-                WKUserScript(source: wrapOnLoad(contents: [hideAds]), injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        }
         rules.flatMap(userScripts(for:)).forEach(userContentController.addUserScript)
         return configuration
+    }
+
+    // Reports once the page is worth showing, to take down the cover shown while XDeck starts. On X,
+    // that's when posts (or notifications) have stayed on screen for a moment, or, on a page without
+    // any, when nothing has been loading for longer. A progress bar only counts without posts, as the
+    // post area has one too. Other sites are ready once loaded.
+    private static func reportColumnReady(homeTab: Int?) -> String {
+        // Without the tabs, there's no switch to wait for.
+        let isSwitchingTab = homeTab.map { "findHomeTab(\($0))?.getAttribute('aria-selected') === 'false'" } ?? "false"
+        return reportReady(
+            when: """
+                \(findHomeTab)
+                const main = document.querySelector('main');
+                if (!main || \(isSwitchingTab)) return null;
+                if (main.querySelector('article')) return 800;
+                return main.textContent.trim() && !main.querySelector('[role="progressbar"]') ? 3000 : null;
+                """)
+    }
+
+    // Reports that X is asking to log in, so that the cover doesn't hide the form.
+    private static let reportLoginForm: String = reportReady(
+        when: """
+            return /login|flow|onboarding/.test(location.pathname) && document.querySelector('input') ? 1000 : null;
+            """)
+
+    // `check` is the body of a function returning how many milliseconds its condition has to keep
+    // holding, or null while it doesn't hold.
+    private static func reportReady(when check: String) -> String {
+        """
+        (() => {
+          const report = () => webkit.messageHandlers.\(readyHandlerName).postMessage(true);
+          if (!/(^|\\.)(x|twitter)\\.com$/.test(location.hostname)) {
+            addEventListener('load', report, { once: true });
+            return;
+          }
+          const requiredTime = () => {
+        \(check)
+          };
+          let since = null;
+          const timer = setInterval(() => {
+            const required = requiredTime();
+            if (required === null) {
+              since = null;
+              return;
+            }
+            since ??= Date.now();
+            if (Date.now() - since >= required) {
+              clearInterval(timer);
+              report();
+            }
+          }, 200);
+        })();
+        """
     }
 
     // Tells ColumnWebView whether anything under the pointer can scroll further left or right. It's
@@ -271,16 +324,33 @@ struct WebViewConfigurations {
         document.querySelector('head').appendChild(style);
         """
 
-    private static let clickForYouTab: String = """
-        waitForElement("a[href='/home'][role='tab']", 0, (element) => {
-            element.click();
-        });
-        """
+    private static let clickForYouTab: String = clickHomeTab(0)
 
-    private static let clickFollowingTab: String = """
-        waitForElement("a[href='/home'][role='tab']", 1, (element) => {
-            element.click();
+    private static let clickFollowingTab: String = clickHomeTab(1)
+
+    private static func clickHomeTab(_ index: Int) -> String {
+        """
+        \(findHomeTab)
+        const observer = new MutationObserver(() => {
+            const tab = findHomeTab(\(index));
+            if (!tab) return;
+            observer.disconnect();
+            // Clicking the selected tab again can open its menu.
+            if (tab.getAttribute('aria-selected') !== 'true') tab.click();
         });
+        observer.observe(document.body, { childList: true, subtree: true });
+        """
+    }
+
+    // The tabs at the top of Home: "For you", "Following", then pinned lists. Some X UIs make them
+    // links to /home, others plain elements. Their labels are localized, so they're found by position.
+    private static let findHomeTab: String = """
+        function findHomeTab(index) {
+            const links = document.querySelectorAll("a[href='/home'][role='tab']");
+            if (links.length) return links[index];
+            if (location.pathname !== '/home') return undefined;
+            return document.querySelectorAll("main [role='tablist'] [role='tab']")[index];
+        }
         """
 
     private static func wrapOnLoad(contents: [String]) -> String {
@@ -390,7 +460,14 @@ struct WebViewConfigurations {
         WKUserScript(source: themeScript(isDark: isDark), injectionTime: .atDocumentStart, forMainFrameOnly: true)
     }
 
-    private static let hideAds: String = """
+    // Injected into every page load while Hide Ads is on. It's a separate user script from the ones
+    // built by makeConfiguration so that WebView can add or remove it when the toggle changes;
+    // otherwise a reload would keep running whatever was injected when the web view was created.
+    static var hideAdsUserScript: WKUserScript {
+        WKUserScript(source: wrapOnLoad(contents: [hideAds]), injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
+
+    static let hideAds: String = """
         \(findAdCells)
 
         function hideAds() {
@@ -425,7 +502,18 @@ struct WebViewConfigurations {
         hideAds();
         """
 
-    private static func detectMediaOverlay(columnIndex: Int) -> String {
+    static let showAds: String = """
+        (() => {
+          if (window.hideAdsMutationObserver) {
+            window.hideAdsMutationObserver.disconnect();
+            window.hideAdsMutationObserver = null;
+          }
+
+          document.querySelectorAll('[data-xdeck-ad]').forEach((element) => element.removeAttribute('data-xdeck-ad'));
+        })();
+    """
+
+    private static func detectMediaOverlay(columnID: Int) -> String {
         return """
             (function() {
                 var mediaExpanded = false;
@@ -435,7 +523,7 @@ struct WebViewConfigurations {
                     const url = window.location.href;
                     if (!mediaExpanded && /\\/(photo|video)\\/\\d+/.test(url)) {
                         mediaExpanded = true;
-                        const message = JSON.stringify({ type: "mediaOverlay", body: String(\(columnIndex)) });
+                        const message = JSON.stringify({ type: "mediaOverlay", body: String(\(columnID)) });
                         webkit.messageHandlers.\(Self.handlerName).postMessage(message);
                     }
                 };

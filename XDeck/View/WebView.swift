@@ -13,7 +13,12 @@ struct WebView: NSViewRepresentable {
     @AppStorage("pageZoom") var pageZoom: Double = 1
 
     var refreshSwitch: Bool = false
+    // A link from another app that this column is to show.
+    var externalLink: URL? = nil
+    var hideAds: Bool = false
     var configuration: WKWebViewConfiguration? = nil
+    // The page is worth showing, or failed to load.
+    var onReady: () -> Void = {}
 
     func makeNSView(context: Context) -> WKWebView {
         let webView: WKWebView
@@ -27,6 +32,7 @@ struct WebView: NSViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         context.coordinator.setDarkMode(context.environment.colorScheme == .dark, on: webView, applyToCurrentPage: false)
+        context.coordinator.setHideAds(hideAds, on: webView, applyToCurrentPage: false)
         let request = URLRequest(url: url)
         webView.load(request)
         return webView
@@ -47,9 +53,26 @@ struct WebView: NSViewRepresentable {
         if isDarkMode != context.coordinator.isDarkMode {
             context.coordinator.setDarkMode(isDarkMode, on: webView, applyToCurrentPage: true)
         }
+        if hideAds != context.coordinator.hideAds {
+            context.coordinator.setHideAds(hideAds, on: webView, applyToCurrentPage: true)
+        }
+        if externalLink != nil {
+            // Taken after this view update, and only once however often the view is updated.
+            DispatchQueue.main.async {
+                if let link = ExternalLinks.shared.take() {
+                    ExternalLinks.show(link, in: webView)
+                }
+            }
+        }
         if webView.pageZoom != pageZoom {
             webView.pageZoom = CGFloat(pageZoom)
         }
+    }
+
+    static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.stopLoading()
+        // The user content controller would otherwise keep the coordinator, and through it itself, alive.
+        webView.configuration.userContentController.removeAllScriptMessageHandlers()
     }
 
     func makeCoordinator() -> Coordinator {
@@ -63,6 +86,8 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     var refreshSwitch: Bool
     private(set) var isDarkMode = false
     private var themeUserScript: WKUserScript?
+    private(set) var hideAds = false
+    private let hideAdsUserScript = WebViewConfigurations.hideAdsUserScript
 
     init(owner: WebView) {
         self.owner = owner
@@ -71,6 +96,7 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         super.init()
         owner.configuration?.userContentController.add(self, name: WebViewConfigurations.handlerName)
         owner.configuration?.userContentController.add(self, name: WebViewConfigurations.horizontalScrollHandlerName)
+        owner.configuration?.userContentController.add(self, name: WebViewConfigurations.readyHandlerName)
     }
 
     // Replaces the theme user script, so that later page loads use the current theme, and reloads an
@@ -85,12 +111,24 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         }
     }
 
-    private func replaceUserScript(_ old: WKUserScript?, with new: WKUserScript, on webView: WKWebView) {
+    private func replaceUserScript(_ old: WKUserScript?, with new: WKUserScript?, on webView: WKWebView) {
         let userContentController = webView.configuration.userContentController
         let otherUserScripts = userContentController.userScripts.filter { $0 !== old }
         userContentController.removeAllUserScripts()
         otherUserScripts.forEach(userContentController.addUserScript)
-        userContentController.addUserScript(new)
+        if let new {
+            userContentController.addUserScript(new)
+        }
+    }
+
+    // Adds or removes the Hide Ads user script so that it follows the toggle on later page loads
+    // (including reloads), and applies the change to the current page right away if requested.
+    func setHideAds(_ hideAds: Bool, on webView: WKWebView, applyToCurrentPage: Bool) {
+        self.hideAds = hideAds
+        replaceUserScript(hideAdsUserScript, with: hideAds ? hideAdsUserScript : nil, on: webView)
+        if applyToCurrentPage {
+            webView.evaluateJavaScript(hideAds ? WebViewConfigurations.hideAds : WebViewConfigurations.showAds)
+        }
     }
 
     // MARK: WKNavigationDelegate
@@ -99,6 +137,19 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         owner.isLoading = false
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        loadingFailed(with: error)
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        loadingFailed(with: error)
+    }
+    private func loadingFailed(with error: Error) {
+        owner.isLoading = false
+        // A navigation replaced by another one hasn't failed.
+        if (error as NSError).code != NSURLErrorCancelled {
+            owner.onReady()
+        }
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if case .linkActivated = navigationAction.navigationType, let url = navigationAction.request.url {
@@ -136,6 +187,10 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
                 webView.pageCanScrollLeft = state["left"] ?? false
                 webView.pageCanScrollRight = state["right"] ?? false
             }
+            return
+        }
+        if message.name == WebViewConfigurations.readyHandlerName {
+            owner.onReady()
             return
         }
         guard message.name == WebViewConfigurations.handlerName else { return }
