@@ -67,6 +67,12 @@ struct WebView: NSViewRepresentable {
         }
     }
 
+    static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.stopLoading()
+        // The user content controller would otherwise keep the coordinator, and through it itself, alive.
+        webView.configuration.userContentController.removeAllScriptMessageHandlers()
+    }
+
     func makeCoordinator() -> Coordinator {
         return Coordinator(owner: self)
     }

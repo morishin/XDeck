@@ -29,7 +29,7 @@ Press `⌘,` to open the settings window.
 | Rules | Your own CSS and JavaScript for the columns you choose |
 | About | Version and update check |
 
-Theme, column width and Hide ads are shown right away, and kept with **Save** (or undone with **Cancel**). Other changes apply with **Save & Restart**.
+Theme, column width, Hide ads and the order of the columns are shown right away, and kept with **Save** (or undone with **Cancel**). Other changes apply with **Save & Restart**.
 
 Zoom and refresh are in the View menu, with their shortcuts. The version, the Update button and the settings button are at the top right of the window.
 

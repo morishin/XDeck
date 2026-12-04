@@ -55,7 +55,35 @@ struct SettingsDraft: Equatable {
         draft.hideAds = other.hideAds
         draft.isColumnWidthFixed = other.isColumnWidthFixed
         draft.columnWidth = other.columnWidth
+        // Nor does moving columns around.
+        if Self.counts(columnContents) == Self.counts(other.columnContents) {
+            draft.columns = other.columns
+        }
         return draft != other
+    }
+
+    var columnContents: [AppConfig.ColumnContent] {
+        let definedRules = Set(rules.map(\.id))
+        return columns.map {
+            AppConfig.ColumnContent(type: $0.type, url: $0.url, ruleIDs: $0.ruleIDs.intersection(definedRules))
+        }
+    }
+
+    /// The order that turns `running` into these columns, as indices into `running`, or nil if
+    /// they aren't the same columns.
+    func columnOrder(of running: [AppConfig.ColumnContent]) -> [Int]? {
+        guard columns.count == running.count else { return nil }
+        var unused = Array(running.indices)
+        var order: [Int] = []
+        for content in columnContents {
+            guard let position = unused.firstIndex(where: { running[$0] == content }) else { return nil }
+            order.append(unused.remove(at: position))
+        }
+        return order
+    }
+
+    private static func counts(_ contents: [AppConfig.ColumnContent]) -> [AppConfig.ColumnContent: Int] {
+        contents.reduce(into: [:]) { $0[$1, default: 0] += 1 }
     }
 
     mutating func removeRule(id: Rule.ID) {

@@ -14,12 +14,17 @@ final class LiveSettings: ObservableObject {
     @Published private(set) var theme: AppConfig.Theme
     @Published private(set) var columnWidth: Int?
     @Published private(set) var hideAds: Bool
+    // The order the running columns are shown in, as indices into those XDeck started with.
+    @Published private(set) var columnOrder: [Int]
+    private let runningColumns: [AppConfig.ColumnContent]
 
     private init() {
         let config = try? AppConfig.launch.get()
         theme = config?.theme ?? .system
         columnWidth = config?.columnWidth
         hideAds = config?.isHidingAds ?? false
+        runningColumns = config?.columnContents ?? []
+        columnOrder = Array(runningColumns.indices)
     }
 
     func apply(_ draft: SettingsDraft, isSaved: Bool = false) {
@@ -30,6 +35,10 @@ final class LiveSettings: ObservableObject {
         }
         if hideAds != draft.hideAds {
             hideAds = draft.hideAds
+        }
+        // Added, removed or changed columns show up after a restart.
+        if let order = draft.columnOrder(of: runningColumns), columnOrder != order {
+            columnOrder = order
         }
         let width = draft.fixedColumnWidth
         let isShown = !draft.isColumnWidthFixed || width.map { isSaved ? $0 > 0 : Self.previewWidths.contains($0) } == true

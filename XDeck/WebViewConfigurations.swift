@@ -11,7 +11,7 @@ struct WebViewConfigurations {
         case clickFollowingTab
         case hideSideHeader
         case hideBottomBar
-        case detectMediaOverlay(columnIndex: Int)
+        case detectMediaOverlay(columnID: Int)
 
         var scriptContent: String {
             switch self {
@@ -23,7 +23,7 @@ struct WebViewConfigurations {
             case .clickFollowingTab: return WebViewConfigurations.clickFollowingTab
             case .hideSideHeader: return WebViewConfigurations.hideSideHeader
             case .hideBottomBar: return WebViewConfigurations.hideBottomBar
-            case .detectMediaOverlay(let columnIndex): return WebViewConfigurations.detectMediaOverlay(columnIndex: columnIndex)
+            case .detectMediaOverlay(let columnID): return WebViewConfigurations.detectMediaOverlay(columnID: columnID)
             }
         }
 
@@ -437,7 +437,7 @@ struct WebViewConfigurations {
         })();
     """
 
-    private static func detectMediaOverlay(columnIndex: Int) -> String {
+    private static func detectMediaOverlay(columnID: Int) -> String {
         return """
             (function() {
                 var mediaExpanded = false;
@@ -447,7 +447,7 @@ struct WebViewConfigurations {
                     const url = window.location.href;
                     if (!mediaExpanded && /\\/(photo|video)\\/\\d+/.test(url)) {
                         mediaExpanded = true;
-                        const message = JSON.stringify({ type: "mediaOverlay", body: String(\(columnIndex)) });
+                        const message = JSON.stringify({ type: "mediaOverlay", body: String(\(columnID)) });
                         webkit.messageHandlers.\(Self.handlerName).postMessage(message);
                     }
                 };

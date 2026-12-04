@@ -67,7 +67,7 @@ struct ContentView: View {
 
     @State var webViewMessage: String? = nil
     @State var loginViewMessage: String? = nil
-    @State var expandedColumnIndex: Int? = nil
+    @State var expandedColumnID: Int? = nil
 
     @State var measuredContentWidth: CGFloat = 0
     @State var hasFitWindowToContent: Bool
@@ -101,7 +101,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private func makeColumn(
-        column: AppConfig.Column, columnIndex: Int, isLeftMostXColumn: Bool, profileUrl: Binding<URL?>, columnWidth: CGFloat
+        column: AppConfig.Column, columnID: Int, isLeftMostXColumn: Bool, profileUrl: Binding<URL?>, columnWidth: CGFloat
     )
         -> some View
     {
@@ -110,7 +110,7 @@ struct ContentView: View {
         let externalLink = isLeftMostXColumn ? externalLinks.pending : nil
         let rules = appConfig.rules(for: column)
         let baseConfiguration: [WebViewConfigurations.OnLoadScript] = {
-            var scripts: [WebViewConfigurations.OnLoadScript] = [.global, .detectMediaOverlay(columnIndex: columnIndex)]
+            var scripts: [WebViewConfigurations.OnLoadScript] = [.global, .detectMediaOverlay(columnID: columnID)]
             if isLeftMostXColumn {
                 scripts.append(.findThemeColor)
             } else if column.isXColumn {
@@ -233,21 +233,25 @@ struct ContentView: View {
                             ScrollView(.horizontal) {
                                 VStack(alignment: .leading, spacing: 0) {
                                     HStack(spacing: 0) {
-                                        ForEach(appConfig.columns.indices, id: \.self) { index in
+                                        // A column's id is its index in the config XDeck started with, so
+                                        // that its web view moves with it when the columns are reordered.
+                                        ForEach(liveSettings.columnOrder, id: \.self) { id in
                                             let isLeftMostXColumn =
-                                                index == (appConfig.columns.firstIndex { $0.isXColumn } ?? -1)
-                                            let isExpanded = expandedColumnIndex == index
-                                            let isHidden = expandedColumnIndex != nil && !isExpanded
+                                                id == liveSettings.columnOrder.first { appConfig.columns[$0].isXColumn }
+                                            let isExpanded = expandedColumnID == id
+                                            let isHidden = expandedColumnID != nil && !isExpanded
                                             let effectiveWidth: CGFloat = isExpanded
                                                 ? (isLeftMostXColumn ? geometry.size.width - Self.sideHeaderWidth : geometry.size.width)
                                                 : dynamicColumnWidth
                                             makeColumn(
-                                                column: appConfig.columns[index],
-                                                columnIndex: index,
+                                                column: appConfig.columns[id],
+                                                columnID: id,
                                                 isLeftMostXColumn: isLeftMostXColumn,
                                                 profileUrl: $profileUrl,
                                                 columnWidth: isHidden ? 0 : effectiveWidth
                                             )
+                                            // The leftmost X column runs other scripts, which take a new web view.
+                                            .id(isLeftMostXColumn)
                                             .opacity(isHidden ? 0 : 1)
                                         }
                                     }
@@ -290,7 +294,7 @@ struct ContentView: View {
                     .onChange(of: colorScheme) { _ in pageColor = nil }
                     // An expanded column would hide the one that shows the link.
                     .onChange(of: externalLinks.pending) { link in
-                        if link != nil { expandedColumnIndex = nil }
+                        if link != nil { expandedColumnID = nil }
                     }
                     // The onChange modifiers for loginViewMessage, webViewMessage, and alertMessage remain unchanged.
                     .onChange(of: loginViewMessage) { loginViewMessage in
@@ -328,9 +332,9 @@ struct ContentView: View {
                                 break
                             case .mediaOverlay:
                                 if message.body == "close" {
-                                    expandedColumnIndex = nil
+                                    expandedColumnID = nil
                                 } else if let index = Int(message.body) {
-                                    expandedColumnIndex = index
+                                    expandedColumnID = index
                                 }
                             }
                         }
