@@ -69,6 +69,11 @@ struct ContentView: View {
     @State var loginViewMessage: String? = nil
     @State var expandedColumnID: Int? = nil
 
+    // The cover shown while XDeck starts.
+    @State private var readyColumns: Set<Int> = []
+    @State private var isLoginFormShown = false
+    @State private var isCovered = true
+
     @State var measuredContentWidth: CGFloat = 0
     @State var hasFitWindowToContent: Bool
 
@@ -99,6 +104,26 @@ struct ContentView: View {
     // The fit-to-content feature only makes sense when columnWidth is explicitly configured.
     private var isWindowFittingEnabled: Bool { liveSettings.columnWidth != nil }
 
+    // The columns that have a web view to wait for.
+    private var loadingColumns: Set<Int> {
+        Set(appConfig.columns.indices.filter {
+            appConfig.columns[$0].type != .custom || appConfig.columns[$0].url.flatMap(URL.init(string:)) != nil
+        })
+    }
+
+    private var isStartupComplete: Bool {
+        profileUrl == nil ? isLoginFormShown : loadingColumns.isSubset(of: readyColumns)
+    }
+
+    // The login check counts as one step, and so does each column.
+    private var startupProgress: Double {
+        Double((profileUrl == nil ? 0 : 1) + readyColumns.count) / Double(loadingColumns.count + 1)
+    }
+
+    private var startupStatus: String {
+        profileUrl == nil ? "Checking login…" : "Loading columns (\(readyColumns.count)/\(loadingColumns.count))"
+    }
+
     @ViewBuilder
     private func makeColumn(
         column: AppConfig.Column, columnID: Int, isLeftMostXColumn: Bool, profileUrl: Binding<URL?>, columnWidth: CGFloat
@@ -110,7 +135,10 @@ struct ContentView: View {
         let externalLink = isLeftMostXColumn ? externalLinks.pending : nil
         let rules = appConfig.rules(for: column)
         let baseConfiguration: [WebViewConfigurations.OnLoadScript] = {
-            var scripts: [WebViewConfigurations.OnLoadScript] = [.global, .detectMediaOverlay(columnID: columnID)]
+            let homeTab: Int? = column.type == .forYou ? 0 : column.type == .following ? 1 : nil
+            var scripts: [WebViewConfigurations.OnLoadScript] = [
+                .global, .detectMediaOverlay(columnID: columnID), .reportColumnReady(homeTab: homeTab),
+            ]
             if isLeftMostXColumn {
                 scripts.append(.findThemeColor)
             } else if column.isXColumn {
@@ -128,7 +156,8 @@ struct ContentView: View {
                 externalLink: externalLink,
                 hideAds: liveSettings.hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules)
+                    onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules),
+                onReady: { readyColumns.insert(columnID) }
             ).frame(width: width)
         case .following:
             WebView(
@@ -138,7 +167,8 @@ struct ContentView: View {
                 externalLink: externalLink,
                 hideAds: liveSettings.hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules)
+                    onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules),
+                onReady: { readyColumns.insert(columnID) }
             ).frame(width: width)
         case .notifications:
             WebView(
@@ -149,7 +179,8 @@ struct ContentView: View {
                 externalLink: externalLink,
                 hideAds: liveSettings.hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration, rules: rules)
+                    onLoadScripts: baseConfiguration, rules: rules),
+                onReady: { readyColumns.insert(columnID) }
             ).frame(width: width)
         case .profile:
             if let url = Binding(profileUrl) {
@@ -160,7 +191,8 @@ struct ContentView: View {
                     externalLink: externalLink,
                     hideAds: liveSettings.hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration, rules: rules)
+                        onLoadScripts: baseConfiguration, rules: rules),
+                    onReady: { readyColumns.insert(columnID) }
                 ).frame(width: width)
             }
         case .custom:
@@ -172,7 +204,8 @@ struct ContentView: View {
                     externalLink: externalLink,
                     hideAds: liveSettings.hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration, rules: rules)
+                        onLoadScripts: baseConfiguration, rules: rules),
+                    onReady: { readyColumns.insert(columnID) }
                 ).frame(width: width)
             }
         }
@@ -274,10 +307,25 @@ struct ContentView: View {
                             LoginView(
                                 isShowingAlert: $isShowingAlert,
                                 alertMessage: $alertMessage,
-                                loginViewMessage: $loginViewMessage
+                                loginViewMessage: $loginViewMessage,
+                                onLoginForm: { isLoginFormShown = true }
                             )
                         }
 
+                        if isCovered {
+                            LoadingCover(
+                                progress: startupProgress, status: startupStatus,
+                                background: Self.defaultBackgroundColor(for: colorScheme),
+                                skip: { isCovered = false }
+                            )
+                            .transition(.opacity)
+                            .zIndex(1)
+                        }
+
+                    }
+                    .animation(.easeInOut(duration: 0.5), value: isCovered)
+                    .onChange(of: isStartupComplete) { isComplete in
+                        if isComplete { isCovered = false }
                     }
                     .background(backgroundColor)
                     .overlay {

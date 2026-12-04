@@ -12,6 +12,9 @@ struct WebViewConfigurations {
         case hideSideHeader
         case hideBottomBar
         case detectMediaOverlay(columnID: Int)
+        /// `homeTab` is the index of the tab a Home column switches to.
+        case reportColumnReady(homeTab: Int?)
+        case reportLoginForm
 
         var scriptContent: String {
             switch self {
@@ -24,6 +27,8 @@ struct WebViewConfigurations {
             case .hideSideHeader: return WebViewConfigurations.hideSideHeader
             case .hideBottomBar: return WebViewConfigurations.hideBottomBar
             case .detectMediaOverlay(let columnID): return WebViewConfigurations.detectMediaOverlay(columnID: columnID)
+            case .reportColumnReady(let homeTab): return WebViewConfigurations.reportColumnReady(homeTab: homeTab)
+            case .reportLoginForm: return WebViewConfigurations.reportLoginForm
             }
         }
 
@@ -31,7 +36,7 @@ struct WebViewConfigurations {
             switch self {
             case .findUserName, .findThemeColor, .clickForYouTab, .clickFollowingTab, .hideSideHeader, .hideBottomBar, .hidePostArea:
                 return true
-            case .global, .detectMediaOverlay:
+            case .global, .detectMediaOverlay, .reportColumnReady, .reportLoginForm:
                 return false
             }
         }
@@ -39,6 +44,7 @@ struct WebViewConfigurations {
 
     static let handlerName = "handler";
     static let horizontalScrollHandlerName = "horizontalScroll"
+    static let readyHandlerName = "ready"
     private static let videoAutoplay = (try? AppConfig.launch.get())?.videoAutoplay ?? true
 
     static func makeConfiguration(onLoadScripts: [OnLoadScript], rules: [AppConfig.Rule] = []) -> WKWebViewConfiguration {
@@ -60,6 +66,60 @@ struct WebViewConfigurations {
             WKUserScript(source: reportHorizontalScroll, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         rules.flatMap(userScripts(for:)).forEach(userContentController.addUserScript)
         return configuration
+    }
+
+    // Reports once the page is worth showing, to take down the cover shown while XDeck starts. On X,
+    // that's when posts (or notifications) have stayed on screen for a moment, or, on a page without
+    // any, when nothing has been loading for longer. A progress bar only counts without posts, as the
+    // post area has one too. Other sites are ready once loaded.
+    private static func reportColumnReady(homeTab: Int?) -> String {
+        // Not every X UI has these tabs, in which case there's no switch to wait for.
+        let isSwitchingTab = homeTab.map {
+            "document.querySelectorAll(\"a[href='/home'][role='tab']\")[\($0)]?.getAttribute('aria-selected') === 'false'"
+        } ?? "false"
+        return reportReady(
+            when: """
+                const main = document.querySelector('main');
+                if (!main || \(isSwitchingTab)) return null;
+                if (main.querySelector('article')) return 800;
+                return main.textContent.trim() && !main.querySelector('[role="progressbar"]') ? 3000 : null;
+                """)
+    }
+
+    // Reports that X is asking to log in, so that the cover doesn't hide the form.
+    private static let reportLoginForm: String = reportReady(
+        when: """
+            return /login|flow|onboarding/.test(location.pathname) && document.querySelector('input') ? 1000 : null;
+            """)
+
+    // `check` is the body of a function returning how many milliseconds its condition has to keep
+    // holding, or null while it doesn't hold.
+    private static func reportReady(when check: String) -> String {
+        """
+        (() => {
+          const report = () => webkit.messageHandlers.\(readyHandlerName).postMessage(true);
+          if (!/(^|\\.)(x|twitter)\\.com$/.test(location.hostname)) {
+            addEventListener('load', report, { once: true });
+            return;
+          }
+          const requiredTime = () => {
+        \(check)
+          };
+          let since = null;
+          const timer = setInterval(() => {
+            const required = requiredTime();
+            if (required === null) {
+              since = null;
+              return;
+            }
+            since ??= Date.now();
+            if (Date.now() - since >= required) {
+              clearInterval(timer);
+              report();
+            }
+          }, 200);
+        })();
+        """
     }
 
     // Tells ColumnWebView whether anything under the pointer can scroll further left or right. It's

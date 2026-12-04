@@ -17,6 +17,8 @@ struct WebView: NSViewRepresentable {
     var externalLink: URL? = nil
     var hideAds: Bool = false
     var configuration: WKWebViewConfiguration? = nil
+    // The page is worth showing, or failed to load.
+    var onReady: () -> Void = {}
 
     func makeNSView(context: Context) -> WKWebView {
         let webView: WKWebView
@@ -94,6 +96,7 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         super.init()
         owner.configuration?.userContentController.add(self, name: WebViewConfigurations.handlerName)
         owner.configuration?.userContentController.add(self, name: WebViewConfigurations.horizontalScrollHandlerName)
+        owner.configuration?.userContentController.add(self, name: WebViewConfigurations.readyHandlerName)
     }
 
     // Replaces the theme user script, so that later page loads use the current theme, and reloads an
@@ -135,6 +138,19 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         owner.isLoading = false
     }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        loadingFailed(with: error)
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        loadingFailed(with: error)
+    }
+    private func loadingFailed(with error: Error) {
+        owner.isLoading = false
+        // A navigation replaced by another one hasn't failed.
+        if (error as NSError).code != NSURLErrorCancelled {
+            owner.onReady()
+        }
+    }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if case .linkActivated = navigationAction.navigationType, let url = navigationAction.request.url {
             NSWorkspace.shared.open(url)
@@ -171,6 +187,10 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
                 webView.pageCanScrollLeft = state["left"] ?? false
                 webView.pageCanScrollRight = state["right"] ?? false
             }
+            return
+        }
+        if message.name == WebViewConfigurations.readyHandlerName {
+            owner.onReady()
             return
         }
         guard message.name == WebViewConfigurations.handlerName else { return }

@@ -30,6 +30,7 @@ MVVM pattern with JavaScript injection for web content manipulation.
 - `XDeck/XDeckApp.swift` — App entry point, loads config
 - `XDeck/View/ContentView.swift` — Multi-column layout, keyboard shortcuts, toolbar
 - `XDeck/View/WebView.swift` — `NSViewRepresentable` WKWebView wrapper with custom user agent
+- `XDeck/View/LoadingCover.swift` — Covers the window at launch until the columns are ready (`reportColumnReady` in `WebViewConfigurations`)
 - `XDeck/View/ColumnWebView.swift` — Passes horizontal scrolling on to the columns when the page can't scroll further
 - `XDeck/View/ExternalLinks.swift` — X links from other apps (`open -a`, `xdeck://`), shown in the leftmost X column. `XDeck/Info.plist` declares the scheme
 - `XDeck/WebViewConfigurations.swift` — All JavaScript injection logic (ad blocking, theme detection, username extraction)
