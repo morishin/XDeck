@@ -4,12 +4,13 @@ import AppKit
 /// Covers the window while XDeck starts, so that the pages don't show up half loaded one by one.
 struct LoadingCover: View {
     // How long until the user can skip the cover, and until it gives up waiting by itself.
-    private static let skippableAfter: UInt64 = 8
+    private static let skippableAfter: UInt64 = 3
     private static let removedAfter: UInt64 = 30
 
     var progress: Double
     // What is being waited for.
     var status: String
+    var detail: String
     var background: Color
     var skip: () -> Void
 
@@ -28,6 +29,13 @@ struct LoadingCover: View {
                     .font(.callout)
                     .monospacedDigit()
                     .foregroundColor(.secondary)
+                // Tells which column is the slow one.
+                Text(detail)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(2, reservesSpace: true)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 360)
             }
             Button("Show Now", action: skip)
                 .buttonStyle(.link)

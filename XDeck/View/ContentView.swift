@@ -124,6 +124,18 @@ struct ContentView: View {
         profileUrl == nil ? "Checking login…" : "Loading columns (\(readyColumns.count)/\(loadingColumns.count))"
     }
 
+    private var waitingColumnNames: String {
+        loadingColumns.subtracting(readyColumns).sorted().map { id in
+            let column = appConfig.columns[id]
+            // There can be several custom columns.
+            guard column.type == .custom, let url = column.url.flatMap(URL.init(string:)), let host = url.host() else {
+                return column.type.title
+            }
+            return host + url.path()
+        }
+        .joined(separator: ", ")
+    }
+
     @ViewBuilder
     private func makeColumn(
         column: AppConfig.Column, columnID: Int, isLeftMostXColumn: Bool, profileUrl: Binding<URL?>, columnWidth: CGFloat
@@ -315,6 +327,7 @@ struct ContentView: View {
                         if isCovered {
                             LoadingCover(
                                 progress: startupProgress, status: startupStatus,
+                                detail: profileUrl == nil ? "" : waitingColumnNames,
                                 background: Self.defaultBackgroundColor(for: colorScheme),
                                 skip: { isCovered = false }
                             )
