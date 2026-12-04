@@ -73,12 +73,11 @@ struct WebViewConfigurations {
     // any, when nothing has been loading for longer. A progress bar only counts without posts, as the
     // post area has one too. Other sites are ready once loaded.
     private static func reportColumnReady(homeTab: Int?) -> String {
-        // Not every X UI has these tabs, in which case there's no switch to wait for.
-        let isSwitchingTab = homeTab.map {
-            "document.querySelectorAll(\"a[href='/home'][role='tab']\")[\($0)]?.getAttribute('aria-selected') === 'false'"
-        } ?? "false"
+        // Without the tabs, there's no switch to wait for.
+        let isSwitchingTab = homeTab.map { "findHomeTab(\($0))?.getAttribute('aria-selected') === 'false'" } ?? "false"
         return reportReady(
             when: """
+                \(findHomeTab)
                 const main = document.querySelector('main');
                 if (!main || \(isSwitchingTab)) return null;
                 if (main.querySelector('article')) return 800;
@@ -325,16 +324,33 @@ struct WebViewConfigurations {
         document.querySelector('head').appendChild(style);
         """
 
-    private static let clickForYouTab: String = """
-        waitForElement("a[href='/home'][role='tab']", 0, (element) => {
-            element.click();
-        });
-        """
+    private static let clickForYouTab: String = clickHomeTab(0)
 
-    private static let clickFollowingTab: String = """
-        waitForElement("a[href='/home'][role='tab']", 1, (element) => {
-            element.click();
+    private static let clickFollowingTab: String = clickHomeTab(1)
+
+    private static func clickHomeTab(_ index: Int) -> String {
+        """
+        \(findHomeTab)
+        const observer = new MutationObserver(() => {
+            const tab = findHomeTab(\(index));
+            if (!tab) return;
+            observer.disconnect();
+            // Clicking the selected tab again can open its menu.
+            if (tab.getAttribute('aria-selected') !== 'true') tab.click();
         });
+        observer.observe(document.body, { childList: true, subtree: true });
+        """
+    }
+
+    // The tabs at the top of Home: "For you", "Following", then pinned lists. Some X UIs make them
+    // links to /home, others plain elements. Their labels are localized, so they're found by position.
+    private static let findHomeTab: String = """
+        function findHomeTab(index) {
+            const links = document.querySelectorAll("a[href='/home'][role='tab']");
+            if (links.length) return links[index];
+            if (location.pathname !== '/home') return undefined;
+            return document.querySelectorAll("main [role='tablist'] [role='tab']")[index];
+        }
         """
 
     private static func wrapOnLoad(contents: [String]) -> String {
