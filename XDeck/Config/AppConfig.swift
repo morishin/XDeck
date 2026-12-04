@@ -46,6 +46,15 @@ struct AppConfig: Decodable, Equatable {
         hideAds ?? UserDefaults.standard.bool(forKey: Self.legacyHideAdsKey)
     }
 
+    /// The configuration without the settings that apply right away.
+    var restartRequiringPart: AppConfig {
+        var config = self
+        config.theme = nil
+        config.hideAds = nil
+        config.columnWidth = nil
+        return config
+    }
+
     /// The enabled rules applied to a column, in the order they're listed.
     func rules(for column: Column) -> [Rule] {
         let ids = Set(column.rules ?? [])
@@ -85,7 +94,8 @@ struct AppConfig: Decodable, Equatable {
     }
     private static let configSchemaFileUrl = configDirectoryUrl.appending(path: "schema.json")
 
-    // The configuration the app is running with. Changes to settings.json apply after a restart.
+    // The configuration the app started with. Apart from those in LiveSettings, changes to settings.json
+    // apply after a restart.
     static let launch: Result<AppConfig, Error> = Result { try SettingsFile.load().config }
 
     static func defaultConfigData() throws -> Data {

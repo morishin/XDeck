@@ -29,6 +29,7 @@
 		5B60A0062C3000000031658B /* WindowCloseGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0052C3000000031658B /* WindowCloseGuard.swift */; };
 		5B60A0102C3000000031658B /* ExternalLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A00F2C3000000031658B /* ExternalLinks.swift */; };
 		5B60A0132C3000000031658B /* ViewCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0122C3000000031658B /* ViewCommands.swift */; };
+		5B60A0152C3000000031658B /* LiveSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0142C3000000031658B /* LiveSettings.swift */; };
 		5B60A0082C3000000031658B /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0072C3000000031658B /* AboutView.swift */; };
 		5B60A00A2C3000000031658B /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B60A0092C3000000031658B /* UpdateChecker.swift */; };
 		C8296B1C2F8A811D00AF6E99 /* XDeck.icon in Resources */ = {isa = PBXBuildFile; fileRef = C8296B1B2F8A811D00AF6E99 /* XDeck.icon */; };
@@ -59,6 +60,7 @@
 		5B60A0052C3000000031658B /* WindowCloseGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowCloseGuard.swift; sourceTree = "<group>"; };
 		5B60A00F2C3000000031658B /* ExternalLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExternalLinks.swift; sourceTree = "<group>"; };
 		5B60A0122C3000000031658B /* ViewCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewCommands.swift; sourceTree = "<group>"; };
+		5B60A0142C3000000031658B /* LiveSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSettings.swift; sourceTree = "<group>"; };
 		5B60A0112C3000000031658B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5B60A0072C3000000031658B /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		5B60A0092C3000000031658B /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
@@ -88,6 +90,7 @@
 				5B60A0052C3000000031658B /* WindowCloseGuard.swift */,
 				5B60A00F2C3000000031658B /* ExternalLinks.swift */,
 				5B60A0122C3000000031658B /* ViewCommands.swift */,
+				5B60A0142C3000000031658B /* LiveSettings.swift */,
 				5B60A0072C3000000031658B /* AboutView.swift */,
 				5B60A0092C3000000031658B /* UpdateChecker.swift */,
 				5B90B8D42A8E7A2F00185EAA /* LoginView.swift */,
@@ -253,6 +256,7 @@
 				5B60A0062C3000000031658B /* WindowCloseGuard.swift in Sources */,
 				5B60A0102C3000000031658B /* ExternalLinks.swift in Sources */,
 				5B60A0132C3000000031658B /* ViewCommands.swift in Sources */,
+				5B60A0152C3000000031658B /* LiveSettings.swift in Sources */,
 				5B60A0082C3000000031658B /* AboutView.swift in Sources */,
 				5B60A00A2C3000000031658B /* UpdateChecker.swift in Sources */,
 				5B0DC3542A8FC79400268684 /* WebViewConfigurations.swift in Sources */,

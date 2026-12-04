@@ -38,10 +38,15 @@ private struct WindowWidthFitter: NSViewRepresentable {
         }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    // Requests made before this view existed have been handled.
+    func makeCoordinator() -> Coordinator { Coordinator(lastHandledFitRequestToken: fitRequestToken) }
 
     class Coordinator {
-        var lastHandledFitRequestToken = 0
+        var lastHandledFitRequestToken: Int
+
+        init(lastHandledFitRequestToken: Int) {
+            self.lastHandledFitRequestToken = lastHandledFitRequestToken
+        }
     }
 }
 
@@ -52,6 +57,7 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var externalLinks = ExternalLinks.shared
     @ObservedObject private var viewActions = ViewActions.shared
+    @ObservedObject private var liveSettings = LiveSettings.shared
 
     @State var isLoading: Bool = false
     @State var isShowingAlert: Bool = false
@@ -64,7 +70,7 @@ struct ContentView: View {
     @State var expandedColumnIndex: Int? = nil
 
     @State var measuredContentWidth: CGFloat = 0
-    @State var hasFitWindowToContent = false
+    @State var hasFitWindowToContent: Bool
 
     @State var homeUrl: URL = URL(string: "https://x.com/home")!
     @State var notificationsUrl: URL = URL(string: "https://x.com/notifications")!
@@ -83,12 +89,15 @@ struct ContentView: View {
 
     init(appConfig: AppConfig) {
         self.appConfig = appConfig
+        // The window is fitted by itself only if XDeck starts with a fixed width, not when one is set
+        // while it's running.
+        _hasFitWindowToContent = State(initialValue: appConfig.columnWidth == nil)
     }
 
     // When columnWidth isn't set, column width is derived from the window's own width
     // (see `baseWidth` below), so fitting the window to the column width would be circular.
     // The fit-to-content feature only makes sense when columnWidth is explicitly configured.
-    private var isWindowFittingEnabled: Bool { appConfig.columnWidth != nil }
+    private var isWindowFittingEnabled: Bool { liveSettings.columnWidth != nil }
 
     @ViewBuilder
     private func makeColumn(
@@ -117,8 +126,9 @@ struct ContentView: View {
                 messageFromWebView: $webViewMessage,
                 refreshSwitch: viewActions.refreshSwitch,
                 externalLink: externalLink,
+                hideAds: liveSettings.hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules, hideAds: appConfig.isHidingAds)
+                    onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules)
             ).frame(width: width)
         case .following:
             WebView(
@@ -126,8 +136,9 @@ struct ContentView: View {
                 messageFromWebView: $webViewMessage,
                 refreshSwitch: viewActions.refreshSwitch,
                 externalLink: externalLink,
+                hideAds: liveSettings.hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules, hideAds: appConfig.isHidingAds)
+                    onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules)
             ).frame(width: width)
         case .notifications:
             WebView(
@@ -136,8 +147,9 @@ struct ContentView: View {
                 messageFromWebView: $webViewMessage,
                 refreshSwitch: viewActions.refreshSwitch,
                 externalLink: externalLink,
+                hideAds: liveSettings.hideAds,
                 configuration: WebViewConfigurations.makeConfiguration(
-                    onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
+                    onLoadScripts: baseConfiguration, rules: rules)
             ).frame(width: width)
         case .profile:
             if let url = Binding(profileUrl) {
@@ -146,8 +158,9 @@ struct ContentView: View {
                     messageFromWebView: $webViewMessage,
                     refreshSwitch: viewActions.refreshSwitch,
                     externalLink: externalLink,
+                    hideAds: liveSettings.hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
+                        onLoadScripts: baseConfiguration, rules: rules)
                 ).frame(width: width)
             }
         case .custom:
@@ -157,8 +170,9 @@ struct ContentView: View {
                     messageFromWebView: $webViewMessage,
                     refreshSwitch: viewActions.refreshSwitch,
                     externalLink: externalLink,
+                    hideAds: liveSettings.hideAds,
                     configuration: WebViewConfigurations.makeConfiguration(
-                        onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
+                        onLoadScripts: baseConfiguration, rules: rules)
                 ).frame(width: width)
             }
         }
@@ -196,7 +210,7 @@ struct ContentView: View {
 
                     // If a manual width is provided in the app config, use it;
                     // otherwise compute the base width dynamically.
-                    let manualWidth = appConfig.columnWidth.map(CGFloat.init)
+                    let manualWidth = liveSettings.columnWidth.map(CGFloat.init)
                     let baseWidth: CGFloat = {
                         if let manualWidth = manualWidth {
                             return manualWidth

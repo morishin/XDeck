@@ -48,6 +48,16 @@ struct SettingsDraft: Equatable {
     var theme = AppConfig.Theme.system
     var hideAds = false
 
+    /// Whether something other than the settings that apply right away differs.
+    func requiresRestart(comparedTo other: SettingsDraft) -> Bool {
+        var draft = self
+        draft.theme = other.theme
+        draft.hideAds = other.hideAds
+        draft.isColumnWidthFixed = other.isColumnWidthFixed
+        draft.columnWidth = other.columnWidth
+        return draft != other
+    }
+
     mutating func removeRule(id: Rule.ID) {
         rules.removeAll { $0.id == id }
         for index in columns.indices {

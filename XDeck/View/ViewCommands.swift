@@ -10,8 +10,7 @@ final class ViewActions: ObservableObject {
 }
 
 struct ViewCommands: Commands {
-    var canFitWindow: Bool
-
+    @ObservedObject private var liveSettings = LiveSettings.shared
     @AppStorage("pageZoom") private var pageZoom: Double = 1
 
     var body: some Commands {
@@ -25,7 +24,7 @@ struct ViewCommands: Commands {
             Divider()
             Button("Refresh") { ViewActions.shared.refreshSwitch.toggle() }
                 .keyboardShortcut("r")
-            if canFitWindow {
+            if liveSettings.columnWidth != nil {
                 Button("Fit Window") { ViewActions.shared.fitWindowRequestToken += 1 }
                     .keyboardShortcut("f")
             }

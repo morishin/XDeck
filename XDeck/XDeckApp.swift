@@ -48,16 +48,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
-private extension AppConfig.Theme {
-    var appearance: NSAppearance? {
-        switch self {
-        case .system: return nil
-        case .light: return NSAppearance(named: .aqua)
-        case .dark: return NSAppearance(named: .darkAqua)
-        }
-    }
-}
-
 @main
 struct XDeckApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -81,7 +71,7 @@ struct XDeckApp: App {
         // rendering introduces small, hard-to-predict width differences).
         .defaultSize(width: AppConfig.defaultWindowWidth, height: AppConfig.defaultWindowHeight)
         .commands {
-            ViewCommands(canFitWindow: (try? AppConfig.launch.get())?.columnWidth != nil)
+            ViewCommands()
         }
 
         Settings {
