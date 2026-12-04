@@ -50,6 +50,7 @@ struct ContentView: View {
 
     @AppStorage("pageZoom") var pageZoom: Double = 1
     @Environment(\.colorScheme) private var colorScheme
+    @ObservedObject private var externalLinks = ExternalLinks.shared
 
     @State var isLoading: Bool = false
     @State var isShowingAlert: Bool = false
@@ -102,6 +103,7 @@ struct ContentView: View {
     {
         let width = isLeftMostXColumn ? columnWidth + Self.sideHeaderWidth : columnWidth
 
+        let externalLink = isLeftMostXColumn ? externalLinks.pending : nil
         let rules = appConfig.rules(for: column)
         let baseConfiguration: [WebViewConfigurations.OnLoadScript] = {
             var scripts: [WebViewConfigurations.OnLoadScript] = [.global, .detectMediaOverlay(columnIndex: columnIndex)]
@@ -119,6 +121,7 @@ struct ContentView: View {
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
                 refreshSwitch: refreshSwitch,
+                externalLink: externalLink,
                 configuration: WebViewConfigurations.makeConfiguration(
                     onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules, hideAds: appConfig.isHidingAds)
             ).frame(width: width)
@@ -127,6 +130,7 @@ struct ContentView: View {
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
                 refreshSwitch: refreshSwitch,
+                externalLink: externalLink,
                 configuration: WebViewConfigurations.makeConfiguration(
                     onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules, hideAds: appConfig.isHidingAds)
             ).frame(width: width)
@@ -136,6 +140,7 @@ struct ContentView: View {
                 alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
                 refreshSwitch: refreshSwitch,
+                externalLink: externalLink,
                 configuration: WebViewConfigurations.makeConfiguration(
                     onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
             ).frame(width: width)
@@ -145,6 +150,7 @@ struct ContentView: View {
                     isLoading: $isLoading, url: url, alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
                     refreshSwitch: refreshSwitch,
+                    externalLink: externalLink,
                     configuration: WebViewConfigurations.makeConfiguration(
                         onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
                 ).frame(width: width)
@@ -155,6 +161,7 @@ struct ContentView: View {
                     isLoading: $isLoading, url: .constant(url), alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
                     refreshSwitch: refreshSwitch,
+                    externalLink: externalLink,
                     configuration: WebViewConfigurations.makeConfiguration(
                         onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
                 ).frame(width: width)
@@ -326,6 +333,10 @@ struct ContentView: View {
                     }
                     .onPreferenceChange(ContentWidthPreferenceKey.self) { measuredContentWidth = $0 }
                     .onChange(of: colorScheme) { _ in pageColor = nil }
+                    // An expanded column would hide the one that shows the link.
+                    .onChange(of: externalLinks.pending) { link in
+                        if link != nil { expandedColumnIndex = nil }
+                    }
                     // The onChange modifiers for loginViewMessage, webViewMessage, and alertMessage remain unchanged.
                     .onChange(of: loginViewMessage) { loginViewMessage in
                         if let messageText = loginViewMessage,

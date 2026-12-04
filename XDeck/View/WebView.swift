@@ -13,6 +13,8 @@ struct WebView: NSViewRepresentable {
     @AppStorage("pageZoom") var pageZoom: Double = 1
 
     var refreshSwitch: Bool = false
+    // A link from another app that this column is to show.
+    var externalLink: URL? = nil
     var configuration: WKWebViewConfiguration? = nil
 
     func makeNSView(context: Context) -> WKWebView {
@@ -46,6 +48,14 @@ struct WebView: NSViewRepresentable {
         let isDarkMode = context.environment.colorScheme == .dark
         if isDarkMode != context.coordinator.isDarkMode {
             context.coordinator.setDarkMode(isDarkMode, on: webView, applyToCurrentPage: true)
+        }
+        if externalLink != nil {
+            // Taken after this view update, and only once however often the view is updated.
+            DispatchQueue.main.async {
+                if let link = ExternalLinks.shared.take() {
+                    ExternalLinks.show(link, in: webView)
+                }
+            }
         }
         if webView.pageZoom != pageZoom {
             webView.pageZoom = CGFloat(pageZoom)

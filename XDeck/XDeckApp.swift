@@ -31,6 +31,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // Links from `open -a XDeck <url>`, xdeck:// URLs, and apps that route links.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        ExternalLinks.shared.open(urls)
+        application.activate(ignoringOtherApps: true)
+        // The window may have been closed with ⌘W.
+        application.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }?.makeKeyAndOrderFront(nil)
+    }
+
     // Without this, macOS restores the window frame from the previous launch, which
     // overrides `.defaultSize` and makes the configured columnWidth-based initial size unreliable.
     func applicationShouldRestoreApplicationState(_ app: NSApplication) -> Bool { false }

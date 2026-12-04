@@ -33,6 +33,17 @@ Changes apply with **Save & Restart**.
 
 When the columns are wider than the window, scroll horizontally over any column to move between them.
 
+### Opening X links from other apps
+
+XDeck shows an X link from another app in the leftmost X column. The back button on X returns to where the column was.
+
+```sh
+open -a XDeck 'https://x.com/Apple'
+open 'xdeck://x.com/Apple'
+```
+
+`x.com` and `twitter.com` links are supported. XDeck doesn't register itself as a web browser. In an app that routes links, such as Velja or Finicky, either choose XDeck as the app to open with, if it lets you, or add a rule that replaces `https://` with `xdeck://`.
+
 ### Custom CSS and JavaScript
 
 In the Rules tab, add a rule with CSS and/or JavaScript and check the columns it applies to. CSS stays applied; JavaScript runs once each time a column loads.
