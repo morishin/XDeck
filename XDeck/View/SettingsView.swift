@@ -218,10 +218,6 @@ private struct GeneralSettingsView: View {
                 TextField("Fixed width", text: $model.draft.columnWidth)
                     .multilineTextAlignment(.trailing)
                     .disabled(!model.draft.isColumnWidthFixed)
-            } footer: {
-                Text("With Automatic, columns share the window width.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
             Section {
                 Toggle("Hide ads", isOn: $model.draft.hideAds)
