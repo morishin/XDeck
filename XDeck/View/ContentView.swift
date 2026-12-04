@@ -51,6 +51,7 @@ struct ContentView: View {
     @AppStorage("pageZoom") var pageZoom: Double = 1
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var externalLinks = ExternalLinks.shared
+    @ObservedObject private var viewActions = ViewActions.shared
 
     @State var isLoading: Bool = false
     @State var isShowingAlert: Bool = false
@@ -58,15 +59,12 @@ struct ContentView: View {
     // The theme color the page reported. Until it has, a default for the current theme is used.
     @State var pageColor: Color? = nil
 
-    @State var refreshSwitch: Bool = false
-
     @State var webViewMessage: String? = nil
     @State var loginViewMessage: String? = nil
     @State var expandedColumnIndex: Int? = nil
 
     @State var measuredContentWidth: CGFloat = 0
     @State var hasFitWindowToContent = false
-    @State var fitWindowRequestToken = 0
 
     @State var homeUrl: URL = URL(string: "https://x.com/home")!
     @State var notificationsUrl: URL = URL(string: "https://x.com/notifications")!
@@ -78,9 +76,6 @@ struct ContentView: View {
     }
     private static func defaultBackgroundColor(for colorScheme: ColorScheme) -> Color {
         colorScheme == .dark ? Color(hex: "#17202A") : Color(hex: "#FFFFFF")
-    }
-    private static func borderColor(for backgroundColor: Color) -> Color {
-        backgroundColor == Color.white ? Color(hex: "#EFF3F4") : Color(hex: "#38444D")
     }
     private static func textColor(for backgroundColor: Color) -> Color {
         backgroundColor == Color.white ? Color(hex: "#536471") : Color(hex: "#8b98a5")
@@ -120,7 +115,7 @@ struct ContentView: View {
             WebView(
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
-                refreshSwitch: refreshSwitch,
+                refreshSwitch: viewActions.refreshSwitch,
                 externalLink: externalLink,
                 configuration: WebViewConfigurations.makeConfiguration(
                     onLoadScripts: baseConfiguration + [.clickForYouTab], rules: rules, hideAds: appConfig.isHidingAds)
@@ -129,7 +124,7 @@ struct ContentView: View {
             WebView(
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
-                refreshSwitch: refreshSwitch,
+                refreshSwitch: viewActions.refreshSwitch,
                 externalLink: externalLink,
                 configuration: WebViewConfigurations.makeConfiguration(
                     onLoadScripts: baseConfiguration + [.clickFollowingTab], rules: rules, hideAds: appConfig.isHidingAds)
@@ -139,7 +134,7 @@ struct ContentView: View {
                 isLoading: $isLoading, url: $notificationsUrl,
                 alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
-                refreshSwitch: refreshSwitch,
+                refreshSwitch: viewActions.refreshSwitch,
                 externalLink: externalLink,
                 configuration: WebViewConfigurations.makeConfiguration(
                     onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
@@ -149,7 +144,7 @@ struct ContentView: View {
                 WebView(
                     isLoading: $isLoading, url: url, alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
-                    refreshSwitch: refreshSwitch,
+                    refreshSwitch: viewActions.refreshSwitch,
                     externalLink: externalLink,
                     configuration: WebViewConfigurations.makeConfiguration(
                         onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
@@ -160,7 +155,7 @@ struct ContentView: View {
                 WebView(
                     isLoading: $isLoading, url: .constant(url), alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
-                    refreshSwitch: refreshSwitch,
+                    refreshSwitch: viewActions.refreshSwitch,
                     externalLink: externalLink,
                     configuration: WebViewConfigurations.makeConfiguration(
                         onLoadScripts: baseConfiguration, rules: rules, hideAds: appConfig.isHidingAds)
@@ -173,6 +168,26 @@ struct ContentView: View {
     lazy var leftMostXColumnIndex: Int? = {
         return appConfig.columns.firstIndex { $0.isXColumn }
     }()
+
+    // The version and the settings button, at the right end of the title bar.
+    private func titleBarItems(height: CGFloat) -> some View {
+        HStack(spacing: 10) {
+            Spacer()
+            UpdateButton()
+            OpenSettingsButton {
+                Image(systemName: "gearshape")
+            }
+            .buttonStyle(.plain)
+            .help("Settings (⌘,)")
+        }
+        .font(.callout)
+        .controlSize(.small)
+        .foregroundColor(Self.textColor(for: backgroundColor))
+        .padding(.trailing, 10)
+        .frame(height: height)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea()
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -200,119 +215,42 @@ struct ContentView: View {
                     let dynamicColumnWidth = baseWidth * CGFloat(pageZoom)
 
                     ZStack {
-                        // Update zoom buttons to change only the zoom factor.
-                        Button("+") {
-                            pageZoom += 0.2
-                        }
-                        .keyboardShortcut("+")
-                        .opacity(0)
-
-                        Button("-") {
-                            pageZoom -= 0.2
-                        }
-                        .keyboardShortcut("-")
-                        .opacity(0)
-
-                        Button(".") {
-                            pageZoom = 1
-                        }
-                        .keyboardShortcut(".")
-                        .opacity(0)
-
-                        Button("r") {
-                            refreshSwitch.toggle()
-                        }
-                        .keyboardShortcut("r")
-                        .opacity(0)
-
-                        if isWindowFittingEnabled {
-                            Button("f") {
-                                fitWindowRequestToken += 1
-                            }
-                            .keyboardShortcut("f")
-                            .opacity(0)
-                        }
-
                         if profileUrl != nil {
-                            VStack(alignment: .leading, spacing: 0) {
-                                // Its own ScrollView, separate from the bottom toolbar below: the toolbar's
-                                // natural width can be wider than a narrow column configuration, and scrolling
-                                // to see the rest of it shouldn't also scroll the columns out of view.
-                                ScrollView(.horizontal) {
-                                    VStack(alignment: .leading, spacing: 0) {
-                                        HStack(spacing: 0) {
-                                            ForEach(appConfig.columns.indices, id: \.self) { index in
-                                                let isLeftMostXColumn =
-                                                    index == (appConfig.columns.firstIndex { $0.isXColumn } ?? -1)
-                                                let isExpanded = expandedColumnIndex == index
-                                                let isHidden = expandedColumnIndex != nil && !isExpanded
-                                                let effectiveWidth: CGFloat = isExpanded
-                                                    ? (isLeftMostXColumn ? geometry.size.width - Self.sideHeaderWidth : geometry.size.width)
-                                                    : dynamicColumnWidth
-                                                makeColumn(
-                                                    column: appConfig.columns[index],
-                                                    columnIndex: index,
-                                                    isLeftMostXColumn: isLeftMostXColumn,
-                                                    profileUrl: $profileUrl,
-                                                    columnWidth: isHidden ? 0 : effectiveWidth
-                                                )
-                                                .opacity(isHidden ? 0 : 1)
-                                            }
+                            ScrollView(.horizontal) {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    HStack(spacing: 0) {
+                                        ForEach(appConfig.columns.indices, id: \.self) { index in
+                                            let isLeftMostXColumn =
+                                                index == (appConfig.columns.firstIndex { $0.isXColumn } ?? -1)
+                                            let isExpanded = expandedColumnIndex == index
+                                            let isHidden = expandedColumnIndex != nil && !isExpanded
+                                            let effectiveWidth: CGFloat = isExpanded
+                                                ? (isLeftMostXColumn ? geometry.size.width - Self.sideHeaderWidth : geometry.size.width)
+                                                : dynamicColumnWidth
+                                            makeColumn(
+                                                column: appConfig.columns[index],
+                                                columnIndex: index,
+                                                isLeftMostXColumn: isLeftMostXColumn,
+                                                profileUrl: $profileUrl,
+                                                columnWidth: isHidden ? 0 : effectiveWidth
+                                            )
+                                            .opacity(isHidden ? 0 : 1)
                                         }
                                     }
-                                    // Measured here so the window fits the columns themselves.
-                                    .background {
-                                        if isWindowFittingEnabled {
-                                            GeometryReader { contentGeometry in
-                                                Color.clear.preference(
-                                                    key: ContentWidthPreferenceKey.self, value: contentGeometry.size.width)
-                                            }
+                                }
+                                // Measured here so the window fits the columns themselves.
+                                .background {
+                                    if isWindowFittingEnabled {
+                                        GeometryReader { contentGeometry in
+                                            Color.clear.preference(
+                                                key: ContentWidthPreferenceKey.self, value: contentGeometry.size.width)
                                         }
                                     }
-                                    .frame(minWidth: geometry.size.width, alignment: .leading)
                                 }
-                                .alert(isPresented: $isShowingAlert) {
-                                    Alert(title: Text(alertMessage ?? ""))
-                                }
-
-                                if appConfig.showBottomBar ?? true {
-                                    ScrollView(.horizontal) {
-                                        HStack(spacing: 24) {
-                                            UpdateButton()
-                                            Text("⌘+ Zoom In")
-                                                .foregroundColor(Self.textColor(for: backgroundColor))
-                                            Text("⌘- Zoom out")
-                                                .foregroundColor(Self.textColor(for: backgroundColor))
-                                            Text("⌘. Reset Zoom")
-                                                .foregroundColor(Self.textColor(for: backgroundColor))
-                                            Text("⌘R Refresh")
-                                                .foregroundColor(Self.textColor(for: backgroundColor))
-                                            if isWindowFittingEnabled {
-                                                Text("⌘F Fit Window")
-                                                    .foregroundColor(Self.textColor(for: backgroundColor))
-                                            }
-                                            OpenSettingsButton {
-                                                Text("⌘, Settings")
-                                                    .foregroundColor(Self.textColor(for: backgroundColor))
-                                            }
-                                            .buttonStyle(.plain)
-                                            Spacer()
-                                        }
-                                        // Without this, the trailing Spacer expands to fill whatever width the
-                                        // enclosing ScrollView proposes, making this row's measured width track the
-                                        // window's current width instead of its own natural content width.
-                                        .fixedSize(horizontal: true, vertical: false)
-                                        .foregroundColor(Self.textColor(for: backgroundColor))
-                                        .padding()
-                                        .frame(minWidth: geometry.size.width, alignment: .leading)
-                                        .overlay(
-                                            Rectangle()
-                                                .frame(height: 1, alignment: .top)
-                                                .foregroundColor(Self.borderColor(for: backgroundColor)),
-                                            alignment: .top
-                                        )
-                                    }
-                                }
+                                .frame(minWidth: geometry.size.width, alignment: .leading)
+                            }
+                            .alert(isPresented: $isShowingAlert) {
+                                Alert(title: Text(alertMessage ?? ""))
                             }
                         } else {
                             LoginView(
@@ -324,11 +262,14 @@ struct ContentView: View {
 
                     }
                     .background(backgroundColor)
+                    .overlay {
+                        titleBarItems(height: geometry.safeAreaInsets.top)
+                    }
                     .background {
                         if isWindowFittingEnabled {
                             WindowWidthFitter(
                                 contentWidth: measuredContentWidth, hasFit: $hasFitWindowToContent,
-                                fitRequestToken: fitWindowRequestToken)
+                                fitRequestToken: viewActions.fitWindowRequestToken)
                         }
                     }
                     .onPreferenceChange(ContentWidthPreferenceKey.self) { measuredContentWidth = $0 }

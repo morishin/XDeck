@@ -80,6 +80,9 @@ struct XDeckApp: App {
         // it's known, since the exact fit can't be computed in advance (WebView/scrollbar
         // rendering introduces small, hard-to-predict width differences).
         .defaultSize(width: AppConfig.defaultWindowWidth, height: AppConfig.defaultWindowHeight)
+        .commands {
+            ViewCommands(canFitWindow: (try? AppConfig.launch.get())?.columnWidth != nil)
+        }
 
         Settings {
             SettingsView(model: settingsModel)

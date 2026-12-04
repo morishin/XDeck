@@ -13,7 +13,6 @@ struct AppConfig: Decodable, Equatable {
     var columnWidth: Int?
     var videoAutoplay: Bool?
     var theme: Theme?
-    var showBottomBar: Bool?
     var hideAds: Bool?
     var columns: [Column]
     var rules: [Rule]?

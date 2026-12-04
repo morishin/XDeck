@@ -46,7 +46,6 @@ struct SettingsDraft: Equatable {
     var columns: [Column]
     var rules: [Rule] = []
     var theme = AppConfig.Theme.system
-    var showBottomBar = true
     var hideAds = false
 
     mutating func removeRule(id: Rule.ID) {
@@ -165,8 +164,7 @@ struct SettingsFile {
                     id: rule.id, name: rule.name ?? "", isEnabled: rule.enabled ?? true, css: rule.css, js: rule.js,
                     original: originalRules.indices.contains(index) ? originalRules[index] : [:])
             },
-            theme: config.theme ?? .system, showBottomBar: config.showBottomBar ?? true,
-            hideAds: config.isHidingAds)
+            theme: config.theme ?? .system, hideAds: config.isHidingAds)
     }
 
     /// Applies what changed between `baseline` and `draft` to this file's contents.
@@ -177,9 +175,6 @@ struct SettingsFile {
         }
         if draft.videoAutoplay != baseline.videoAutoplay {
             json["videoAutoplay"] = draft.videoAutoplay
-        }
-        if draft.showBottomBar != baseline.showBottomBar {
-            json["showBottomBar"] = draft.showBottomBar
         }
         // Also written along with other changes while only an earlier version's value exists.
         let hasLegacyHideAds = config.hideAds == nil

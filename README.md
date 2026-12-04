@@ -24,12 +24,14 @@ Press `⌘,` to open the settings window.
 
 | Tab | What you can change |
 |---|---|
-| General | Theme (System / Light / Dark), bottom bar, column width, Hide ads, Autoplay videos, Reset to Defaults |
+| General | Theme (System / Light / Dark), column width, Hide ads, Autoplay videos, Reset to Defaults |
 | Columns | Add, remove, edit and drag to reorder columns |
 | Rules | Your own CSS and JavaScript for the columns you choose |
 | About | Version and update check |
 
 Changes apply with **Save & Restart**.
+
+Zoom and refresh are in the View menu, with their shortcuts. The version, the Update button and the settings button are at the top right of the window.
 
 When the columns are wider than the window, scroll horizontally over any column to move between them.
 
@@ -88,7 +90,6 @@ The settings are stored in `settings.json`, and you can edit it by hand too. **O
 | `columns` | List of columns. `type` is `following`, `forYou`, `notifications`, `profile` or `custom` (with `url`) |
 | `columnWidth` | Fixed column width. Without it, the columns share the window width |
 | `theme` | `"system"` (default), `"light"` or `"dark"` |
-| `showBottomBar` | `false` hides the bar under the columns. Settings stay available with `⌘,` |
 | `hideAds` | `true` hides ads |
 | `videoAutoplay` | `false` stops videos from playing automatically |
 | `rules` | Custom CSS / JavaScript rules, managed in the Rules tab |

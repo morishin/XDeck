@@ -35,10 +35,11 @@ MVVM pattern with JavaScript injection for web content manipulation.
 - `XDeck/WebViewConfigurations.swift` — All JavaScript injection logic (ad blocking, theme detection, username extraction)
 - `XDeck/Config/AppConfig.swift` — JSON config model (`~/.config/XDeck/settings.json`)
 - `XDeck/Config/SettingsFile.swift` — Reading and writing `settings.json` (keeps keys the app doesn't know about)
+- `XDeck/View/ViewCommands.swift` — View menu (zoom, refresh, fit window)
 - `XDeck/View/SettingsView.swift` — Settings window (⌘,)
 - `XDeck/View/RulesSettingsView.swift` — Rules tab (custom CSS / JavaScript per column) and its code editor
 - `XDeck/View/AboutView.swift` — About tab (version, update check, links)
-- `XDeck/View/UpdateChecker.swift` — Latest release check, shared by the bottom bar (`UpdateButton.swift`) and the About tab
+- `XDeck/View/UpdateChecker.swift` — Latest release check, shared by the title bar (`UpdateButton.swift`) and the About tab
 - `XDeck/View/WindowCloseGuard.swift` — Confirms closing the settings window with unsaved changes
 
 ### Configuration

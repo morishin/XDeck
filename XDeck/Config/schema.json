@@ -15,7 +15,9 @@
       "type": "boolean"
     },
     "showBottomBar": {
-      "type": "boolean"
+      "type": "boolean",
+      "deprecated": true,
+      "description": "No longer used: XDeck doesn't have a bottom bar anymore."
     },
     "theme": {
       "type": "string",
