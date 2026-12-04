@@ -69,9 +69,10 @@ struct WebViewConfigurations {
     }
 
     // Reports once the page is worth showing, to take down the cover shown while XDeck starts. On X,
-    // that's when posts (or notifications) have stayed on screen for a moment, or, on a page without
-    // any, when nothing has been loading for longer. A progress bar only counts without posts, as the
-    // post area has one too. Other sites are ready once loaded.
+    // that's when posts (or notifications) have stayed on screen for a moment, or when a page has had
+    // other content for longer, as a timeline can be empty. That takes longer still while there's a
+    // progress bar, which may be loading posts but which the post area on Home always has. Other sites
+    // are ready once loaded.
     private static func reportColumnReady(homeTab: Int?) -> String {
         // Without the tabs, there's no switch to wait for.
         let isSwitchingTab = homeTab.map { "findHomeTab(\($0))?.getAttribute('aria-selected') === 'false'" } ?? "false"
@@ -81,7 +82,8 @@ struct WebViewConfigurations {
                 const main = document.querySelector('main');
                 if (!main || \(isSwitchingTab)) return null;
                 if (main.querySelector('article')) return 800;
-                return main.textContent.trim() && !main.querySelector('[role="progressbar"]') ? 3000 : null;
+                if (!main.textContent.trim()) return null;
+                return main.querySelector('[role="progressbar"]') ? 6000 : 3000;
                 """)
     }
 
