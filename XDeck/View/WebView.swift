@@ -166,6 +166,12 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         print("🚨️ \(message)")
     }
 
+    // Pages such as Sign in with Google open popups with window.open, which WebKit drops unless a
+    // web view is returned for them.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        PopupWindow.open(configuration: configuration, windowFeatures: windowFeatures, over: webView.window)
+    }
+
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         let openPanel = NSOpenPanel()
         openPanel.canChooseFiles = true
@@ -182,6 +188,9 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
 
     // MARK: WKScriptMessageHandler
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        // A popup shares the column's scripts, but what its pages report (e.g. their theme color)
+        // isn't about the column.
+        if PopupWindow.isPopup(message.webView) { return }
         if message.name == WebViewConfigurations.horizontalScrollHandlerName {
             if let webView = message.webView as? ColumnWebView, let state = message.body as? [String: Bool] {
                 webView.pageCanScrollLeft = state["left"] ?? false
@@ -203,5 +212,74 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
         }
         print("[WKScriptMessage] \(message.body)")
         owner.messageFromWebView = message.body as? String
+    }
+}
+
+// A window for a page that a column opens with window.open. Its web view is made from the
+// configuration WebKit passes, which shares the opener's website data store, so a session that the
+// popup signs in to is XDeck's. The window is kept until the page or the user closes it.
+final class PopupWindow: NSObject, NSWindowDelegate, WKUIDelegate {
+    private static var openWindows: [PopupWindow] = []
+
+    private let webView: WKWebView
+    private let window: NSWindow
+    private var titleObservation: NSKeyValueObservation?
+
+    static func open(configuration: WKWebViewConfiguration, windowFeatures: WKWindowFeatures, over parent: NSWindow?) -> WKWebView {
+        let popup = PopupWindow(configuration: configuration, windowFeatures: windowFeatures, over: parent)
+        openWindows.append(popup)
+        return popup.webView
+    }
+
+    static func isPopup(_ webView: WKWebView?) -> Bool {
+        openWindows.contains { $0.webView === webView }
+    }
+
+    private init(configuration: WKWebViewConfiguration, windowFeatures: WKWindowFeatures, over parent: NSWindow?) {
+        let size = NSSize(
+            width: windowFeatures.width.map { CGFloat($0.doubleValue) } ?? 500,
+            height: windowFeatures.height.map { CGFloat($0.doubleValue) } ?? 600)
+        webView = WKWebView(frame: NSRect(origin: .zero, size: size), configuration: configuration)
+        window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered, defer: false)
+        super.init()
+        webView.uiDelegate = self
+        window.isReleasedWhenClosed = false
+        window.contentView = webView
+        window.delegate = self
+        titleObservation = webView.observe(\.title) { [weak self] webView, _ in
+            self?.window.title = webView.title ?? ""
+        }
+        if let parent {
+            let frame = parent.frame
+            window.setFrameOrigin(NSPoint(
+                x: frame.midX - window.frame.width / 2, y: frame.midY - window.frame.height / 2))
+        } else {
+            window.center()
+        }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: WKUIDelegate
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        PopupWindow.open(configuration: configuration, windowFeatures: windowFeatures, over: window)
+    }
+
+    // The page called window.close().
+    func webViewDidClose(_ webView: WKWebView) {
+        window.close()
+    }
+
+    // MARK: NSWindowDelegate
+    func windowWillClose(_ notification: Notification) {
+        titleObservation = nil
+        webView.stopLoading()
+        webView.uiDelegate = nil
+        // Released once the window is done closing.
+        DispatchQueue.main.async {
+            Self.openWindows.removeAll { $0 === self }
+        }
     }
 }
