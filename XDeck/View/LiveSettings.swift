@@ -32,10 +32,14 @@ final class LiveSettings: ObservableObject {
 
     /// Where a running column is in `draft`, or nil if it was removed or changed there.
     func position(ofRunningColumn id: Int, in draft: SettingsDraft) -> Int? {
-        if let order = draft.columnOrder(of: runningColumns) {
-            return order.firstIndex(of: id)
-        }
-        return draft.columnContents.firstIndex(of: runningColumns[id])
+        // Match equal columns in order, just as columnOrder does, even if an unrelated
+        // column was added or removed on disk. Don't guess which duplicate was removed.
+        let content = runningColumns[id]
+        let running = runningColumns.indices.filter { runningColumns[$0] == content }
+        let contents = draft.columnContents
+        let saved = contents.indices.filter { contents[$0] == content }
+        guard running.count == saved.count, let index = running.firstIndex(of: id) else { return nil }
+        return saved[index]
     }
 
     func setRefreshInterval(_ interval: Int, forRunningColumn id: Int) {

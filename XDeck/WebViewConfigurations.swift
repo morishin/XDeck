@@ -174,8 +174,18 @@ struct WebViewConfigurations {
     // Remembers when the page was last used, for ColumnRefresher.
     private static let trackInput = WKUserScript(
         source: """
+            // A feed may scroll inside a panel even when the window is at the top.
+            const scrolledElements = new Set();
+            document.addEventListener('scroll', ({ target }) => {
+              if (!(target instanceof Element)) return;
+              for (const element of scrolledElements) {
+                if (!element.isConnected || element.scrollTop <= 50) scrolledElements.delete(element);
+              }
+              if (target.scrollTop > 50) scrolledElements.add(target);
+            }, { capture: true, passive: true });
+
             let position = '';
-            for (const type of ['wheel', 'mousemove', 'mousedown', 'keydown']) {
+            for (const type of ['wheel', 'mousemove', 'mousedown', 'keydown', 'input']) {
               addEventListener(type, (event) => {
                 if (type === 'mousemove') {
                   // Also sent when the page moves under a pointer that's at rest.

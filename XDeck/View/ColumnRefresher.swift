@@ -62,6 +62,7 @@ final class ColumnRefresher {
 
     // Observed by the column's own control only, so that the countdown doesn't update the columns.
     final class Column: ObservableObject {
+        fileprivate let id: Int
         @Published fileprivate(set) var phase = Phase.counting(0)
         fileprivate weak var webView: WKWebView?
         fileprivate var url: URL?
@@ -70,6 +71,10 @@ final class ColumnRefresher {
         fileprivate var isLoadingHome = false
         fileprivate var isChecking = false
         fileprivate var lastRefresh = Date()
+
+        fileprivate init(id: Int) {
+            self.id = id
+        }
 
         fileprivate func setPhase(_ phase: Phase) {
             if self.phase != phase { self.phase = phase }
@@ -104,7 +109,7 @@ final class ColumnRefresher {
 
     func column(_ id: Int) -> Column {
         if let column = columns[id] { return column }
-        let column = Column()
+        let column = Column(id: id)
         columns[id] = column
         return column
     }
@@ -206,13 +211,20 @@ final class ColumnRefresher {
 
     // MARK: Refreshing
 
+    // An interval can change or the window can disappear while WebKit is answering.
+    private func isDue(_ column: Column) -> Bool {
+        guard let interval = interval(of: column.id),
+              column.webView?.window?.occlusionState.contains(.visible) == true else { return false }
+        return Date().timeIntervalSince(column.lastRefresh) >= interval
+    }
+
     private func refreshIfUnnoticed(_ column: Column) async {
         guard let webView = column.webView else { return }
-        let answer = await run("return hold();", in: column, force: false)
+        let answer = await run(Self.checkPage, in: column, force: false)
         guard column.webView === webView else { return }
         column.isChecking = false
         // A refresh or a page load may have started in the meantime.
-        guard column.phase != .refreshing, !webView.isLoading else { return }
+        guard column.phase != .refreshing, !webView.isLoading, isDue(column) else { return }
         if let hold = answer.flatMap(Hold.init(rawValue:)) {
             column.setPhase(.held(hold))
             return
@@ -238,10 +250,13 @@ final class ColumnRefresher {
         let answer = await run(Self.refreshInPage, in: column, force: force)
         // Done already if the page was loaded meanwhile.
         guard column.webView === webView, column.phase == .refreshing, !webView.isLoading else { return }
-        if let hold = answer.flatMap(Hold.init(rawValue:)) {
-            column.setPhase(.held(hold))
-        } else if answer == "refreshed" {
+        if answer == "refreshed" {
             finish(column)
+        } else if !force && !isDue(column) {
+            // Keep the original start time so a hidden window catches up when shown.
+            column.setPhase(.counting(0))
+        } else if let hold = answer.flatMap(Hold.init(rawValue:)) {
+            column.setPhase(.held(hold))
         } else {
             column.isLoadingHome = true
             webView.load(URLRequest(url: url))
@@ -262,15 +277,12 @@ final class ColumnRefresher {
 
     // `hold` returns a `Hold`, or null if the page can be refreshed.
     private static let pageFunctions = """
-        const isX = /(^|\\.)(x|twitter)\\.com$/.test(location.hostname);
-        const pathOf = (url) => {
-          const path = url.pathname.replace(/\\/+$/, '').toLowerCase();
-          return isX && !path ? '/home' : path;
-        };
-        const isHome = () => {
-          const url = new URL(home);
-          if (pathOf(url) !== pathOf(location)) return false;
-          return isX || (url.origin === location.origin && url.hash === location.hash);
+        const isXHost = (host) => /(^|\\.)(x|twitter)\\.com$/.test(host);
+        const isX = isXHost(location.hostname);
+        const pathOf = (url) => isX ? (url.pathname.replace(/\\/+$/, '') || '/home') : url.pathname;
+        const samePage = (url) => {
+          if (url.origin !== location.origin && !(isX && isXHost(url.hostname))) return false;
+          return pathOf(url) === pathOf(location) && url.search === location.search && url.hash === location.hash;
         };
         const isShown = (element) => element.getClientRects().length > 0;
         const isWriting = () => [...document.querySelectorAll('input, textarea, [contenteditable]:not([contenteditable="false"])')]
@@ -278,21 +290,31 @@ final class ColumnRefresher {
             if (!isShown(field)) return false;
             if (field.isContentEditable) return field.textContent.trim() !== '';
             if (['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'image', 'reset'].includes(field.type)) return false;
-            return field.value !== '' && (field === document.activeElement || field.value !== field.defaultValue);
+            return field.value !== field.defaultValue || (field === document.activeElement && field.value !== '');
           });
         const hold = () => {
           if (location.protocol === 'about:') return null;
           if (!navigator.onLine) return 'offline';
           if (force) return null;
-          if (!isHome()) return 'away';
+          if (!samePage(new URL(home))) return 'away';
           if ([...document.querySelectorAll('[role="dialog"], [aria-modal="true"], [role="menu"], dialog[open]')].some(isShown)) return 'dialog';
           if (isWriting()) return 'writing';
           if ([...document.querySelectorAll('video, audio')].some((media) => !media.paused && !media.muted && media.volume > 0)) return 'playing';
-          if (scrollY > 50) return 'scrolled';
+          if (scrollY > 50 || [...scrolledElements].some((element) => element.scrollTop > 50 && isShown(element))) return 'scrolled';
           if (Date.now() - (globalThis.lastInput ?? 0) < 20000) return 'active';
           return null;
         };
 
+        """
+
+    // Let WebKit deliver pending scroll events before checking panels inside the page.
+    // Offscreen columns may not get an animation frame.
+    private static let checkPage = """
+        await new Promise((resolve) => {
+          const frame = requestAnimationFrame(() => { clearTimeout(timeout); resolve(); });
+          const timeout = setTimeout(() => { cancelAnimationFrame(frame); resolve(); }, 100);
+        });
+        return hold();
         """
 
     // Clicking the current page's link in X's navigation while at the top makes X fetch what's new.
@@ -300,10 +322,11 @@ final class ColumnRefresher {
     private static let refreshInPage = """
         const reason = hold();
         if (reason) return reason;
-        if (!isX || !isHome()) return 'reload';
+        if (!isX || !samePage(new URL(home))) return 'reload';
         const link = [...document.querySelectorAll('nav a[href], header a[href]')].find((link) =>
-          link.getAttribute('role') !== 'tab' && link.origin === location.origin && pathOf(link) === pathOf(location));
+          link.getAttribute('role') !== 'tab' && link.origin === location.origin && samePage(link));
         if (!link) return 'reload';
+        const inputBeforeClick = globalThis.lastInput;
         scrollTo(0, 0);
         const isFetching = new Promise((resolve) => {
           const observer = new PerformanceObserver((list) => {
@@ -323,7 +346,8 @@ final class ColumnRefresher {
         link.click();
         removeEventListener('click', keepLink);
         if (await isFetching) return 'refreshed';
-        // The user may have started to use the page meanwhile.
+        // Even Refresh Now shouldn't discard input made while waiting for X.
+        if (globalThis.lastInput !== inputBeforeClick) return 'active';
         return hold() ?? 'reload';
         """
 }

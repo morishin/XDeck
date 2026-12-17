@@ -246,8 +246,12 @@ struct SettingsFile {
                 } else if column.original["type"] as? String == AppConfig.Column.ColumnType.custom.rawValue {
                     object["url"] = nil
                 }
-                let ruleIDs = draft.rules.map(\.id).filter(column.ruleIDs.contains)
-                object["rules"] = ruleIDs.isEmpty ? nil : ruleIDs
+                // Editing an interval must leave other columns' rule references intact, even
+                // if their definitions aren't in the file right now.
+                if column.ruleIDs != Set(object["rules"] as? [String] ?? []) {
+                    let ruleIDs = draft.rules.map(\.id).filter(column.ruleIDs.contains)
+                    object["rules"] = ruleIDs.isEmpty ? nil : ruleIDs
+                }
                 object["refreshInterval"] = column.refreshInterval
                 return object
             }
