@@ -52,6 +52,7 @@ private struct WindowWidthFitter: NSViewRepresentable {
 
 struct ContentView: View {
     var appConfig: AppConfig
+    var setRefreshInterval: (_ interval: Int, _ columnID: Int) throws -> Void
 
     @AppStorage("pageZoom") var pageZoom: Double = 1
     @Environment(\.colorScheme) private var colorScheme
@@ -82,6 +83,7 @@ struct ContentView: View {
     @State var profileUrl: URL? = nil
 
     private static let sideHeaderWidth: CGFloat = AppConfig.sideHeaderWidth
+    private static let windowButtonsWidth: CGFloat = 76
     private var backgroundColor: Color {
         pageColor ?? Self.defaultBackgroundColor(for: colorScheme)
     }
@@ -92,8 +94,9 @@ struct ContentView: View {
         backgroundColor == Color.white ? Color(hex: "#536471") : Color(hex: "#8b98a5")
     }
 
-    init(appConfig: AppConfig) {
+    init(appConfig: AppConfig, setRefreshInterval: @escaping (_ interval: Int, _ columnID: Int) throws -> Void) {
         self.appConfig = appConfig
+        self.setRefreshInterval = setRefreshInterval
         // The window is fitted by itself only if XDeck starts with a fixed width, not when one is set
         // while it's running.
         _hasFitWindowToContent = State(initialValue: appConfig.columnWidth == nil)
@@ -164,6 +167,7 @@ struct ContentView: View {
             WebView(
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
+                columnID: columnID,
                 refreshSwitch: viewActions.refreshSwitch,
                 externalLink: externalLink,
                 hideAds: liveSettings.hideAds,
@@ -175,6 +179,7 @@ struct ContentView: View {
             WebView(
                 isLoading: $isLoading, url: $homeUrl, alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
+                columnID: columnID,
                 refreshSwitch: viewActions.refreshSwitch,
                 externalLink: externalLink,
                 hideAds: liveSettings.hideAds,
@@ -187,6 +192,7 @@ struct ContentView: View {
                 isLoading: $isLoading, url: $notificationsUrl,
                 alertMessage: $alertMessage,
                 messageFromWebView: $webViewMessage,
+                columnID: columnID,
                 refreshSwitch: viewActions.refreshSwitch,
                 externalLink: externalLink,
                 hideAds: liveSettings.hideAds,
@@ -199,6 +205,7 @@ struct ContentView: View {
                 WebView(
                     isLoading: $isLoading, url: url, alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
+                    columnID: columnID,
                     refreshSwitch: viewActions.refreshSwitch,
                     externalLink: externalLink,
                     hideAds: liveSettings.hideAds,
@@ -212,6 +219,7 @@ struct ContentView: View {
                 WebView(
                     isLoading: $isLoading, url: .constant(url), alertMessage: $alertMessage,
                     messageFromWebView: $webViewMessage,
+                    columnID: columnID,
                     refreshSwitch: viewActions.refreshSwitch,
                     externalLink: externalLink,
                     hideAds: liveSettings.hideAds,
@@ -228,21 +236,51 @@ struct ContentView: View {
         return appConfig.columns.firstIndex { $0.isXColumn }
     }()
 
+    private func makeRefreshControl(columnID: Int, isLeftMostXColumn: Bool) -> some View {
+        RefreshControl(
+            columnID: columnID,
+            columnTitle: appConfig.columns[columnID].type.title,
+            interval: liveSettings.refreshIntervals[columnID],
+            setInterval: { interval in
+                do {
+                    try setRefreshInterval(interval, columnID)
+                } catch {
+                    alertMessage = error.localizedDescription
+                    isShowingAlert = true
+                }
+            },
+            column: ColumnRefresher.shared.column(columnID)
+        )
+        .foregroundColor(Self.textColor(for: backgroundColor))
+        // Lined up with the posts, which are next to X's side menu in the leftmost X column, and clear
+        // of the window's buttons.
+        .padding(.leading, isLeftMostXColumn || columnID == liveSettings.columnOrder.first ? Self.sideHeaderWidth + 16 : 16)
+    }
+
     // The version and the settings button, at the right end of the title bar.
     private func titleBarItems(height: CGFloat) -> some View {
-        HStack(spacing: 10) {
+        // The refresh controls pass behind both ends as the columns scroll.
+        let cover = isCovered ? Color.clear : backgroundColor
+        return HStack(spacing: 0) {
+            cover
+                .frame(width: Self.windowButtonsWidth)
+                .allowsHitTesting(false)
             Spacer()
-            UpdateButton()
-            OpenSettingsButton {
-                Image(systemName: "gearshape")
+            HStack(spacing: 10) {
+                UpdateButton()
+                OpenSettingsButton {
+                    Image(systemName: "gearshape")
+                }
+                .buttonStyle(.plain)
+                .help("Settings (⌘,)")
             }
-            .buttonStyle(.plain)
-            .help("Settings (⌘,)")
+            .font(.callout)
+            .controlSize(.small)
+            .foregroundColor(Self.textColor(for: backgroundColor))
+            .padding(.horizontal, 10)
+            .frame(height: height)
+            .background(cover)
         }
-        .font(.callout)
-        .controlSize(.small)
-        .foregroundColor(Self.textColor(for: backgroundColor))
-        .padding(.trailing, 10)
         .frame(height: height)
         .frame(maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
@@ -288,15 +326,20 @@ struct ContentView: View {
                                             let effectiveWidth: CGFloat = isExpanded
                                                 ? (isLeftMostXColumn ? geometry.size.width - Self.sideHeaderWidth : geometry.size.width)
                                                 : dynamicColumnWidth
-                                            makeColumn(
-                                                column: appConfig.columns[id],
-                                                columnID: id,
-                                                isLeftMostXColumn: isLeftMostXColumn,
-                                                profileUrl: $profileUrl,
-                                                columnWidth: isHidden ? 0 : effectiveWidth
-                                            )
-                                            // The leftmost X column runs other scripts, which take a new web view.
-                                            .id(isLeftMostXColumn)
+                                            VStack(alignment: .leading, spacing: 0) {
+                                                makeRefreshControl(columnID: id, isLeftMostXColumn: isLeftMostXColumn)
+                                                    .frame(height: geometry.safeAreaInsets.top)
+                                                makeColumn(
+                                                    column: appConfig.columns[id],
+                                                    columnID: id,
+                                                    isLeftMostXColumn: isLeftMostXColumn,
+                                                    profileUrl: $profileUrl,
+                                                    columnWidth: isHidden ? 0 : effectiveWidth
+                                                )
+                                                // The leftmost X column runs other scripts, which take a new web view.
+                                                .id(isLeftMostXColumn)
+                                            }
+                                            .frame(width: isHidden ? 0 : nil, alignment: .leading)
                                             .opacity(isHidden ? 0 : 1)
                                         }
                                     }
@@ -312,6 +355,8 @@ struct ContentView: View {
                                 }
                                 .frame(minWidth: geometry.size.width, alignment: .leading)
                             }
+                            // The columns' refresh controls are in the title bar.
+                            .ignoresSafeArea(edges: .top)
                             .alert(isPresented: $isShowingAlert) {
                                 Alert(title: Text(alertMessage ?? ""))
                             }

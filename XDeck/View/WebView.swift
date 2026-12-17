@@ -12,6 +12,8 @@ struct WebView: NSViewRepresentable {
 
     @AppStorage("pageZoom") var pageZoom: Double = 1
 
+    // The column this is, unless it's the login page.
+    var columnID: Int? = nil
     var refreshSwitch: Bool = false
     // A link from another app that this column is to show.
     var externalLink: URL? = nil
@@ -33,6 +35,9 @@ struct WebView: NSViewRepresentable {
         webView.uiDelegate = context.coordinator
         context.coordinator.setDarkMode(context.environment.colorScheme == .dark, on: webView, applyToCurrentPage: false)
         context.coordinator.setHideAds(hideAds, on: webView, applyToCurrentPage: false)
+        if let columnID {
+            ColumnRefresher.shared.attach(webView, url: url, to: columnID)
+        }
         let request = URLRequest(url: url)
         webView.load(request)
         return webView
@@ -42,9 +47,13 @@ struct WebView: NSViewRepresentable {
         if url != context.coordinator.lastUrl {
             let request = URLRequest(url: url)
             context.coordinator.lastUrl = url
+            if let columnID {
+                ColumnRefresher.shared.attach(webView, url: url, to: columnID)
+            }
             webView.load(request)
         }
         if refreshSwitch != context.coordinator.refreshSwitch {
+            ColumnRefresher.shared.willLoadHome(webView)
             let request = URLRequest(url: url)
             webView.load(request)
             context.coordinator.refreshSwitch = refreshSwitch
@@ -70,6 +79,7 @@ struct WebView: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
+        ColumnRefresher.shared.detach(webView)
         webView.stopLoading()
         // The user content controller would otherwise keep the coordinator, and through it itself, alive.
         webView.configuration.userContentController.removeAllScriptMessageHandlers()
@@ -137,17 +147,19 @@ class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessage
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         owner.isLoading = false
+        ColumnRefresher.shared.didLoad(webView, succeeded: true)
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        loadingFailed(with: error)
+        loadingFailed(webView, with: error)
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        loadingFailed(with: error)
+        loadingFailed(webView, with: error)
     }
-    private func loadingFailed(with error: Error) {
+    private func loadingFailed(_ webView: WKWebView, with error: Error) {
         owner.isLoading = false
         // A navigation replaced by another one hasn't failed.
         if (error as NSError).code != NSURLErrorCancelled {
+            ColumnRefresher.shared.didLoad(webView, succeeded: false)
             owner.onReady()
         }
     }

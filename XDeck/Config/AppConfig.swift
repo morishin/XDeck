@@ -47,7 +47,7 @@ struct AppConfig: Decodable, Equatable {
     }
 
     /// The configuration without the settings that apply right away, which include the order of
-    /// the columns.
+    /// the columns and how often they refresh.
     var restartRequiringPart: AppConfig {
         var config = self
         config.theme = nil
@@ -100,6 +100,8 @@ struct AppConfig: Decodable, Equatable {
         var type: ColumnType
         var url: String?
         var rules: [String]?
+        /// Seconds between automatic refreshes, 0 for never. Without it, the type's default applies.
+        var refreshInterval: Int?
 
         var isXColumn: Bool {
             switch type {

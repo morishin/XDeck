@@ -58,7 +58,9 @@ struct XDeckApp: App {
         Window("XDeck", id: "main") {
             switch AppConfig.launch {
             case .success(let appConfig):
-                ContentView(appConfig: appConfig)
+                ContentView(appConfig: appConfig) { interval, columnID in
+                    try settingsModel.setRefreshInterval(interval, forRunningColumn: columnID)
+                }
             case .failure:
                 ConfigErrorView(model: settingsModel)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

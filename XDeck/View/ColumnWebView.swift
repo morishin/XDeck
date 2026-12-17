@@ -20,6 +20,13 @@ final class ColumnWebView: WKWebView {
     // Events at the start of a gesture that don't say which way it goes yet.
     private var undecidedEvents: [NSEvent] = []
 
+    // A web view has no window yet when it's made, and the window it's added to may have been visible
+    // for long.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        ColumnRefresher.shared.updateTimer()
+    }
+
     override func scrollWheel(with event: NSEvent) {
         // A mouse wheel has no gestures. A run of horizontal events that started scrolling the columns
         // keeps doing so, even as another column arrives under the pointer.

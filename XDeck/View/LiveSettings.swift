@@ -16,6 +16,8 @@ final class LiveSettings: ObservableObject {
     @Published private(set) var hideAds: Bool
     // The order the running columns are shown in, as indices into those XDeck started with.
     @Published private(set) var columnOrder: [Int]
+    // Seconds between refreshes for each column XDeck started with, 0 for never.
+    @Published private(set) var refreshIntervals: [Int]
     private let runningColumns: [AppConfig.ColumnContent]
 
     private init() {
@@ -25,6 +27,19 @@ final class LiveSettings: ObservableObject {
         hideAds = config?.isHidingAds ?? false
         runningColumns = config?.columnContents ?? []
         columnOrder = Array(runningColumns.indices)
+        refreshIntervals = config?.columns.map { RefreshInterval.effective($0.refreshInterval, for: $0.type) } ?? []
+    }
+
+    /// Where a running column is in `draft`, or nil if it was removed or changed there.
+    func position(ofRunningColumn id: Int, in draft: SettingsDraft) -> Int? {
+        if let order = draft.columnOrder(of: runningColumns) {
+            return order.firstIndex(of: id)
+        }
+        return draft.columnContents.firstIndex(of: runningColumns[id])
+    }
+
+    func setRefreshInterval(_ interval: Int, forRunningColumn id: Int) {
+        refreshIntervals[id] = interval
     }
 
     func apply(_ draft: SettingsDraft, isSaved: Bool = false) {
@@ -37,8 +52,17 @@ final class LiveSettings: ObservableObject {
             hideAds = draft.hideAds
         }
         // Added, removed or changed columns show up after a restart.
-        if let order = draft.columnOrder(of: runningColumns), columnOrder != order {
-            columnOrder = order
+        if let order = draft.columnOrder(of: runningColumns) {
+            if columnOrder != order {
+                columnOrder = order
+            }
+            var intervals = refreshIntervals
+            for (column, id) in zip(draft.columns, order) {
+                intervals[id] = RefreshInterval.effective(column.refreshInterval, for: column.type)
+            }
+            if refreshIntervals != intervals {
+                refreshIntervals = intervals
+            }
         }
         let width = draft.fixedColumnWidth
         let isShown = !draft.isColumnWidthFixed || width.map { isSaved ? $0 > 0 : Self.previewWidths.contains($0) } == true
