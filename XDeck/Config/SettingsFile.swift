@@ -7,11 +7,14 @@ struct SettingsDraft: Equatable {
         var type: AppConfig.Column.ColumnType
         var url: String
         var ruleIDs: Set<String> = []
+        /// nil for the default of the column's type.
+        var refreshInterval: Int?
         /// The JSON object this column was read from, kept so that keys unknown to the app survive saving.
         var original: [String: Any] = [:]
 
         static func == (lhs: Column, rhs: Column) -> Bool {
             lhs.id == rhs.id && lhs.type == rhs.type && lhs.url == rhs.url && lhs.ruleIDs == rhs.ruleIDs
+                && lhs.refreshInterval == rhs.refreshInterval
         }
     }
 
@@ -55,7 +58,7 @@ struct SettingsDraft: Equatable {
         draft.hideAds = other.hideAds
         draft.isColumnWidthFixed = other.isColumnWidthFixed
         draft.columnWidth = other.columnWidth
-        // Nor does moving columns around.
+        // Nor does moving columns around, or changing how often they refresh.
         if Self.counts(columnContents) == Self.counts(other.columnContents) {
             draft.columns = other.columns
         }
@@ -195,6 +198,7 @@ struct SettingsFile {
             columns: config.columns.enumerated().map { index, column in
                 SettingsDraft.Column(
                     type: column.type, url: column.url ?? "", ruleIDs: Set(column.rules ?? []),
+                    refreshInterval: column.refreshInterval,
                     original: originals.indices.contains(index) ? originals[index] : [:])
             },
             rules: (config.rules ?? []).enumerated().map { index, rule in
@@ -242,8 +246,13 @@ struct SettingsFile {
                 } else if column.original["type"] as? String == AppConfig.Column.ColumnType.custom.rawValue {
                     object["url"] = nil
                 }
-                let ruleIDs = draft.rules.map(\.id).filter(column.ruleIDs.contains)
-                object["rules"] = ruleIDs.isEmpty ? nil : ruleIDs
+                // Editing an interval must leave other columns' rule references intact, even
+                // if their definitions aren't in the file right now.
+                if column.ruleIDs != Set(object["rules"] as? [String] ?? []) {
+                    let ruleIDs = draft.rules.map(\.id).filter(column.ruleIDs.contains)
+                    object["rules"] = ruleIDs.isEmpty ? nil : ruleIDs
+                }
+                object["refreshInterval"] = column.refreshInterval
                 return object
             }
         }

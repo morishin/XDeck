@@ -64,6 +64,7 @@ struct WebViewConfigurations {
         userContentController.addUserScript(userScript)
         userContentController.addUserScript(
             WKUserScript(source: reportHorizontalScroll, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        userContentController.addUserScript(trackInput)
         rules.flatMap(userScripts(for:)).forEach(userContentController.addUserScript)
         return configuration
     }
@@ -166,6 +167,37 @@ struct WebViewConfigurations {
           report();
         })();
         """
+
+    // Shares the page's DOM but not its JavaScript, so neither can get in the other's way.
+    static let refreshWorld = WKContentWorld.world(name: "XDeckRefresh")
+
+    // Remembers when the page was last used, for ColumnRefresher.
+    private static let trackInput = WKUserScript(
+        source: """
+            // A feed may scroll inside a panel even when the window is at the top.
+            const scrolledElements = new Set();
+            document.addEventListener('scroll', ({ target }) => {
+              if (!(target instanceof Element)) return;
+              for (const element of scrolledElements) {
+                if (!element.isConnected || element.scrollTop <= 50) scrolledElements.delete(element);
+              }
+              if (target.scrollTop > 50) scrolledElements.add(target);
+            }, { capture: true, passive: true });
+
+            let position = '';
+            for (const type of ['wheel', 'mousemove', 'mousedown', 'keydown', 'input']) {
+              addEventListener(type, (event) => {
+                if (type === 'mousemove') {
+                  // Also sent when the page moves under a pointer that's at rest.
+                  const newPosition = `${event.screenX},${event.screenY}`;
+                  if (newPosition === position) return;
+                  position = newPosition;
+                }
+                globalThis.lastInput = Date.now();
+              }, { capture: true, passive: true });
+            }
+            """,
+        injectionTime: .atDocumentStart, forMainFrameOnly: true, in: refreshWorld)
 
     // Each rule gets its own user scripts, so that an error in one doesn't stop the others.
     private static func userScripts(for rule: AppConfig.Rule) -> [WKUserScript] {
