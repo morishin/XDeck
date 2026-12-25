@@ -25,15 +25,23 @@ Press `⌘,` to open the settings window.
 | Tab | What you can change |
 |---|---|
 | General | Theme (System / Light / Dark), column width, Hide ads, Autoplay videos, Reset to Defaults |
-| Columns | Add, remove, edit and drag to reorder columns |
+| Columns | Add, remove, edit and drag to reorder columns, and how often each one refreshes |
 | Rules | Your own CSS and JavaScript for the columns you choose |
 | About | Version and update check |
 
-Theme, column width, Hide ads and the order of the columns are shown right away, and kept with **Save** (or undone with **Cancel**). Other changes apply with **Save & Restart**.
+Theme, column width, Hide ads, the order of the columns and how often they refresh are shown right away, and kept with **Save** (or undone with **Cancel**). Other changes apply with **Save & Restart**.
 
 Zoom and refresh are in the View menu, with their shortcuts. The version, the Update button and the settings button are at the top right of the window.
 
 When the columns are wider than the window, scroll horizontally over any column to move between them.
+
+### Automatic refresh
+
+Each column refreshes at its own interval. The dial above a column fills up until the next refresh. Click it to change the interval or refresh right away.
+
+A column that's due waits while you're using it: when it's scrolled down, showing another page or an open dialog, playing a video with sound, or holding text you're writing. The dial then shows a pause sign, and the column refreshes once you're done. Nothing refreshes while the window is hidden.
+
+By default, For You and Following refresh every minute, Notifications every 5 minutes, and Profile and custom columns never. X fetches new posts without loading the page again where it can. Other pages, such as lists and other websites, are loaded again.
 
 ### Opening X links from other apps
 
@@ -88,6 +96,7 @@ The settings are stored in `settings.json`, and you can edit it by hand too. **O
 | Key | Value |
 |---|---|
 | `columns` | List of columns. `type` is `following`, `forYou`, `notifications`, `profile` or `custom` (with `url`) |
+| `columns[].refreshInterval` | Seconds between automatic refreshes (at least 15), or `0` for never. Without it, the column type's default applies |
 | `columnWidth` | Fixed column width. Without it, the columns share the window width |
 | `theme` | `"system"` (default), `"light"` or `"dark"` |
 | `hideAds` | `true` hides ads |

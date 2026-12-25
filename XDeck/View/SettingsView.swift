@@ -88,6 +88,37 @@ final class SettingsModel: ObservableObject {
         }
     }
 
+    /// Saves a running column's refresh interval right away, leaving unsaved changes unsaved.
+    func setRefreshInterval(_ interval: Int, forRunningColumn id: Int) throws {
+        let current = try SettingsFile.load()
+        let saved = current.draft
+        guard let position = LiveSettings.shared.position(ofRunningColumn: id, in: saved) else {
+            // A column that was removed from the settings is there only until the restart.
+            LiveSettings.shared.setRefreshInterval(interval, forRunningColumn: id)
+            return
+        }
+        var changed = saved
+        changed.columns[position].refreshInterval = interval
+        try current.save(changed, changedFrom: saved)
+        LiveSettings.shared.setRefreshInterval(interval, forRunningColumn: id)
+
+        guard isDirty, let file, var baseline else {
+            reload()
+            return
+        }
+        guard let position = LiveSettings.shared.position(ofRunningColumn: id, in: baseline) else { return }
+        let columnID = baseline.columns[position].id
+        baseline.columns[position].refreshInterval = interval
+        self.baseline = baseline
+        if let index = draft.columns.firstIndex(where: { $0.id == columnID }) {
+            draft.columns[index].refreshInterval = interval
+        }
+        // Otherwise the file was also changed outside XDeck, which saving still has to ask about.
+        if current.data == file.data && current.config == file.config {
+            self.file = try SettingsFile.load()
+        }
+    }
+
     func resetToDefaults() {
         do {
             try SettingsFile.resetToDefaults(defaultData: AppConfig.defaultConfigData())
@@ -262,14 +293,23 @@ private struct ColumnsSettingsView: View {
             VStack(spacing: 0) {
                 List(selection: $selection) {
                     ForEach(model.draft.columns) { column in
-                        VStack(alignment: .leading) {
-                            Text(column.type.title)
-                            if column.type == .custom {
-                                Text(column.url.isEmpty ? "No URL" : column.url)
-                                    .font(.caption)
+                        let interval = RefreshInterval.effective(column.refreshInterval, for: column.type)
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(column.type.title)
+                                if column.type == .custom {
+                                    Text(column.url.isEmpty ? "No URL" : column.url)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
+                            }
+                            Spacer()
+                            if interval != RefreshInterval.never {
+                                Text(RefreshInterval.shortTitle(interval))
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
+                                    .accessibilityLabel("Refreshes \(RefreshInterval.title(interval).lowercased())")
                             }
                         }
                         .padding(.vertical, 2)
@@ -319,13 +359,19 @@ private struct ColumnsSettingsView: View {
                     if model.draft.columns[index].type == .custom {
                         TextField("URL", text: column(at: index).url, prompt: Text("https://x.com/i/lists/123456789"))
                     }
+                    Picker(selection: refreshInterval(at: index)) {
+                        RefreshIntervalOptions(current: refreshInterval(at: index).wrappedValue)
+                    } label: {
+                        Text("Refresh")
+                        Text("Waits while you're reading or writing.")
+                    }
                 } else {
                     Text("Select a column to edit it. Drag columns to reorder them.")
                         .foregroundStyle(.secondary)
                 }
             }
             .formStyle(.grouped)
-            .frame(height: 130)
+            .frame(height: 190)
         }
     }
 
@@ -340,6 +386,13 @@ private struct ColumnsSettingsView: View {
                     model.draft.columns[index] = newValue
                 }
             })
+    }
+
+    private func refreshInterval(at index: Int) -> Binding<Int> {
+        let column = column(at: index)
+        return Binding(
+            get: { RefreshInterval.effective(column.wrappedValue.refreshInterval, for: column.wrappedValue.type) },
+            set: { column.wrappedValue.refreshInterval = $0 })
     }
 
     private func add(_ type: AppConfig.Column.ColumnType) {

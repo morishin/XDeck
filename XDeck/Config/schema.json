@@ -57,6 +57,11 @@
               "rules": {
                 "type": "array",
                 "items": { "type": "string" }
+              },
+              "refreshInterval": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Seconds between automatic refreshes, 0 for never. Values from 1 to 14 count as 15. Without it, For You and Following refresh every minute, Notifications every 5 minutes, and other columns never."
               }
             },
             "required": ["type"],
@@ -75,6 +80,11 @@
               "rules": {
                 "type": "array",
                 "items": { "type": "string" }
+              },
+              "refreshInterval": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Seconds between automatic refreshes, 0 for never. Values from 1 to 14 count as 15. Without it, For You and Following refresh every minute, Notifications every 5 minutes, and other columns never."
               }
             },
             "required": ["type", "url"],
