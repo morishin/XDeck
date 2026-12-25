@@ -319,10 +319,12 @@ struct WebViewConfigurations {
         markBottomBar();
         """
 
+    // Only the side menu: some X UIs also use <header> for a page's own top bar inside <main>,
+    // such as the one with the search box on the search page.
     private static let hideSideHeader: String = """
         const style = document.createElement('style');
         style.type = 'text/css';
-        style.innerHTML = "header { display: none !important; }";
+        style.innerHTML = "header:not(main header) { display: none !important; }";
         document.querySelector('head').appendChild(style);
         """
 
